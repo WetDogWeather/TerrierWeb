@@ -138,7 +138,6 @@ class TerrierLayer {
         let precipTypeJsonSources = params['precipTypeSources']
 
         let dataType = jsonSources[0].dataType
-        this.dataType = dataType
 
         // Note: Need to line up the internal types with what Boxer is publishing
         if (dataType == "velocity") {
@@ -248,6 +247,7 @@ class TerrierLayer {
         if (dataType == 'reflectivity' && precipTypeSources) {
             dataType = 'precip'
         }
+        this.dataType = dataType
 
         var foundState = null
         // TODO: Switch to an a/b/c/d endpoint and set this high

@@ -11964,9 +11964,9 @@ var ASM_CONSTS = {
         console.log("Stop Precip");
       }
       _removeControllerId(Module.precipCtl.getId());
-      tempId = Module.precipCtl.getTemperatureControllerId();
-      if (tempId) {
-        _removeControllerId(tempId);
+      precipTypeId = Module.precipCtl.getPrecipTypeControllerId();
+      if (precipTypeId) {
+        _removeControllerId(precipTypeId);
       }
       Module.precipCtl.removeOnFrameChange(Module.precipCtlFrameChange|0);
       Module.precipCtl.stop(null);
@@ -12404,14 +12404,10 @@ var ASM_CONSTS = {
             const zoom = Module.map.getZoom();
             const fieldOfView = Module.map._fov * 180 / Math.PI;
             const tileSize = 256; //Module.map.transform.tileSize;
-            projMatrix = null
-            if (Module.map.transform.projMatrix != undefined) {
-              projMatrix = Module.map.transform.projMatrix;
-            } else {
-              if (Module.map.transform.modelViewProjectionMatrix != undefined) {
-                projMatrix = Module.map.transform.modelViewProjectionMatrix;
-              }
-            }
+            // maplibre 5+ passes the matrix in the render input; maplibre 6 has no map.transform
+            const legacyTransform = Module.map.transform;
+            const projMatrix = (matrix && matrix.modelViewProjectionMatrix) ||
+              (legacyTransform && (legacyTransform.projMatrix || legacyTransform.modelViewProjectionMatrix));
             if (projMatrix == undefined) {
               console.log("Unable to find projection matrix for MapLibre.  No rendering.")
               return

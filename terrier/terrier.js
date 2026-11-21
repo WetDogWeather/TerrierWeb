@@ -79,7 +79,7 @@ class TerrierLayer {
         if (params === undefined) {
             params = {}
         }
-        if ('level' in params) {
+        if ('level' in params && params.level.length > 0) {
             this.level = params['level']
         }
         if ('colorMap' in params) {

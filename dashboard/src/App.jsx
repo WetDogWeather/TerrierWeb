@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect, useRef, createRef } from 'react'
+import { createContext, useState, useEffect } from 'react'
 import Terrier from "../terrier.js"
 
 import Header from './components/Header/Header'
@@ -172,18 +172,68 @@ function unitSort(a,b) {
   return parseInt(a.replace(/[^0-9]/g, '')) - parseInt(b.replace(/[^0-9]/g, ''))
 }
 
-// Have to change the sources to load the proper level
-function setLevelOnLayer(layer,newLevel) {
-  let levelStr = newLevel ? newLevel : ""
-  layer.level = levelStr
-  layer.sources.forEach( (source) => {
-    source.level = levelStr
-  })
+// Have to change the sources to load the proper level.
+// Null to keep each source's own level. Actually assigning
+// null would break the overlay.
+function setLevelOnLayer(layer, newLevel) {
+  if (newLevel) {
+    layer.level = newLevel
+    layer.sources.forEach((source) => {
+      source.level = newLevel
+    })
+  }
+}
+
+// Remembered across reloads. The overlay is stored by name because
+// its index changes when the layer list is rebuilt.
+const DASHBOARD_PREFS = {
+  layerName: 'dashboard.layerName',
+  baseMapName: 'dashboard.baseMapName',
+  legendVisible: 'dashboard.legendVisible',
+}
+
+const BASEMAP_NAMES = [
+  "alidade_smooth",
+  "alidade_smooth_dark",
+  "alidade_satellite",
+  "outdoors",
+  "stamen_toner",
+  "stamen_terrain",
+  "osm_bright",
+]
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key)
+  } catch (e) {
+    return null
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch (e) {
+    // Private mode or a full quota can reject writes. The UI still works.
+  }
+}
+
+function readLegendVisible() {
+  const saved = readStorage(DASHBOARD_PREFS.legendVisible)
+  if (saved === 'false') return false
+  if (saved === 'true') return true
+  return true
+}
+
+function readBaseMapName() {
+  const saved = readStorage(DASHBOARD_PREFS.baseMapName)
+  if (saved && BASEMAP_NAMES.includes(saved)) return saved
+  return 'alidade_smooth'
 }
 
 function App() {
   const [controlsVisible, setControlsVisible] = useState(true)
-  const [legendVisible, setLegendVisible] = useState(true)
+  const [legendVisible, setLegendVisible] = useState(readLegendVisible)
   const [legendValue, setLegendValue] = useState(null)
   const [snapFrame, setSnapFrame] = useState(false)
   const [outputSlices, setOutputSlices] = useState(false)
@@ -206,7 +256,7 @@ function App() {
   const [enumValues, setEnumValues] = useState([])
   const [stackName, setStackName] = useState('dev')
   const [stackAuth, setStackAuth] = useState('PROVIDE_AUTH_TOKEN')
-  const [baseMapName, setBaseMapName] = useState('alidade_smooth')
+  const [baseMapName, setBaseMapName] = useState(readBaseMapName)
 
   function setRegion(newRegion) {
     _setRegion(newRegion)
@@ -219,6 +269,23 @@ function App() {
   function setStackNameAuth(newStackName,newStackAuth) {
     setStackName(newStackName)
     setStackAuth(newStackAuth)
+  }
+
+  useEffect(() => {
+    writeStorage(DASHBOARD_PREFS.legendVisible, legendVisible ? 'true' : 'false')
+  }, [legendVisible])
+
+  useEffect(() => {
+    writeStorage(DASHBOARD_PREFS.baseMapName, baseMapName)
+  }, [baseMapName])
+
+  // User overlay picks are persisted by name. Programmatic resets
+  // (stack changes, layer rebuilds) go through setCurLayer directly.
+  function selectLayer(layerId) {
+    setCurLayer(layerId)
+    if (layerId >= 0 && layerId < layers.length && layers[layerId].layerName) {
+      writeStorage(DASHBOARD_PREFS.layerName, layers[layerId].layerName)
+    }
   }
 
   // React to stackName changes
@@ -249,6 +316,9 @@ function App() {
     // Then turn ours on
     if (curLayer >= 0 && curLayer < layers.length) {
       const layer = layers[curLayer]
+      // Apply a chosen level before the layer is built. Sources keep
+      // their own levels until the user actually picks one.
+      setLevelOnLayer(layer, layer.level)
       layer.enable(true)
 
       terrierOvl.setNearestFrame(snapFrame)
@@ -271,7 +341,6 @@ function App() {
       // And update the units of whatever is being displayed
       _setUnits(layer.units)
       setEnumValues(layer.enumValues)
-      setLevelOnLayer(layer,layer.level)
     } else {
       // Reset to empty
       setCurTime(now)
@@ -283,10 +352,12 @@ function App() {
 
   // React to level changes
   useEffect(() => {
+    if (!level) {
+      return
+    }
     if (curLayer >= 0 && curLayer < layers.length) {
       const layer = layers[curLayer]
       // Force a reload of the layer
-      let oldCurLayer = curLayer
       setLevelOnLayer(layer,level)
       layer.enable(false)
       setTimeout(() => {
@@ -339,8 +410,6 @@ function App() {
         clearInterval(interval);
       };
   }, [terrierOvl,isPlaying,curTime]);
-
-  const map = createRef();
 
   function hidePage() {
     setControlsVisible(false)
@@ -523,13 +592,7 @@ function App() {
             'frameInfo': outputSlices,
             'colorsGrey': colorMap,
             'colors': colorMap,
-            'arrows': {
-              'cutoff': 1.0,
-              'speed': [2.57, 40.0],
-              'size': [[10,20],[40,80]],
-              'layout': [80,80],
-              'colors': [0xAA000000,0xFF000000],
-            },
+            'trails': {},
             'timeRange': timeRange,
             'interpMode': interp
             })                        
@@ -641,13 +704,29 @@ function App() {
     }
 
     setLayers(newLayers)
-    if (newLayers.length > 0 && (curLayer < 0 || curLayer > newLayers.length) ) {
-      setCurLayer(0)
-      _setUnits(newLayers[0].units)    
-      setEnumValues(newLayers[0].enumValues)  
-      setLevelOnLayer(newLayers[0],newLayers[0].levels[0])
-    } else {
-      setCurLayer(curLayer)
+    if (newLayers.length > 0) {
+      const savedName = readStorage(DASHBOARD_PREFS.layerName)
+      let nextLayer = savedName
+        ? newLayers.findIndex((layer) => layer.layerName === savedName)
+        : -1
+      // Keep the current index when the saved overlay is not in this list,
+      // so a filtered view does not overwrite the remembered choice.
+      if (nextLayer < 0 && curLayer >= 0 && curLayer < newLayers.length) {
+        nextLayer = curLayer
+      }
+      if (nextLayer < 0) {
+        nextLayer = 0
+      }
+      const layer = newLayers[nextLayer]
+      // Only seed a level when nothing was selected yet. Rebuilding the
+      // list while a layer is active should not jump back to the first level.
+      const selectingFresh = curLayer < 0 || curLayer >= newLayers.length
+      setCurLayer(nextLayer)
+      _setUnits(layer.units)
+      setEnumValues(layer.enumValues)
+      if (selectingFresh && layer.levels && layer.levels.length > 0) {
+        setLevelOnLayer(layer, layer.levels[0])
+      }
     }
   }, [displayAllLayers,source,sources,region,regions,outputSlices])
 
@@ -668,7 +747,7 @@ function App() {
 
     setSources(["All"].concat(Terrier.sourcesForStack()))
     setRegions(["All"].concat(Terrier.regionsForStack()))
-    setBasemaps(["alidade_smooth","alidade_smooth_dark","alidade_satellite","outdoors","stamen_toner","stamen_terrain","osm_bright"])
+    setBasemaps(BASEMAP_NAMES)
 
     const now = Date.now() / 1000
     setCurTime(now)
@@ -710,7 +789,7 @@ function App() {
               <a href='#' draggable='false' onClick={() => hidePage()}><img draggable='false' src={hideIcon} height='30px' /></a>
               <Burger icon={burgerIcon}>
                 <Dropdown layers={layers} 
-                          curLayer={curLayer} setCurLayer={setCurLayer} 
+                          curLayer={curLayer} setCurLayer={selectLayer} 
                           level={level} setLevel={setLevel}
                           legendVisible={legendVisible} setLegendVisible={setLegendVisible}
                           outputSlices={outputSlices} setOutputSlices={setOutputSlices}
@@ -735,8 +814,7 @@ function App() {
         {canDisplayLegend 
           && <Legend colorMap={layers[curLayer].getColorMap()} enumValues={enumValues} units={units} value={legendValue} />
         }
-        <Map ref={map} 
-             stackName={stackName} 
+      <Map stackName={stackName} 
              stackAuth={stackAuth}
              readyFunc={terrierReady} 
              fullScreen={!controlsVisible}

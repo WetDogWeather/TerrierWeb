@@ -1,4 +1,50 @@
+import { useState } from 'react'
 import './dropdown.css'
+import { WIND_TRAIL_PARAMS } from '../../Layers/Layer.jsx'
+
+function formatTrailValue(value) {
+    const n = Number(value)
+    if (!Number.isFinite(n)) return ''
+    return (Math.round(n * 1000) / 1000).toString()
+}
+
+function WindTrailControls({ layer }) {
+    const [values, setValues] = useState(() => {
+        const initial = {}
+        WIND_TRAIL_PARAMS.forEach((param) => {
+            initial[param.name] = layer.trails[param.name]
+        })
+        return initial
+    })
+
+    return (
+        <>
+            <h3 key={'trails-' + layer.layerName}>Wind trails</h3>
+            {WIND_TRAIL_PARAMS.map((param) => (
+                <div key={param.name}>
+                    <p key={'p-' + param.name} title={param.title}>{param.name} {formatTrailValue(values[param.name])}</p>
+                    <input type='range'
+                        min={param.min}
+                        max={param.max}
+                        step={param.step}
+                        title={param.title}
+                        value={values[param.name]}
+                        onChange={(e) => {
+                            const value = Number(e.target.value)
+                            setValues((prev) => ({ ...prev, [param.name]: value }))
+                            layer.trailParamUpdate(param.name, value)
+                        }} />
+                </div>
+            ))}
+            <button type='button' className='trail-reset' onClick={() => {
+                const next = layer.resetTrailParams()
+                if (next) {
+                    setValues((prev) => ({ ...prev, ...next }))
+                }
+            }}>Reset to defaults</button>
+        </>
+    )
+}
 
 // Render the control for a single layer
 function LayerDropdown({layer, level, setLevel, extraFields}) {
@@ -59,6 +105,7 @@ function LayerDropdown({layer, level, setLevel, extraFields}) {
             <input type='range' min='1' max='320' key={'import-'+layerName} 
                 defaultValue={layer.minImportance*10}
                 onChange={(e) => layer.minImportanceUpdate(e.target.value/10)} />
+                {layer.trails ? <WindTrailControls layer={layer} /> : null}
             <br key={'br-'+layerName} />
                 { layer.uniqueDropdownElements }
             {extraFields === undefined ? <></> : extraFields}

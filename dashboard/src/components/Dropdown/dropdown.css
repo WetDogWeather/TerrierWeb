@@ -47,6 +47,7 @@
   top: 0;
   right: 0;
   padding-left: 30px;
+  overflow-y: auto;
 }
 
 .dropdown-content h1 {
@@ -57,6 +58,10 @@
 
 .dropdown-input {
   display: block;
+}
+
+.trail-reset {
+  margin-top: 8px;
 }
 
 #frame-text {

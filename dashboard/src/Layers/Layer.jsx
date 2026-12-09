@@ -1,5 +1,41 @@
 import React from 'react'
 
+// Live wind-trail controls. Numeric defaults come from TrrWindTrails.defaults().
+export const WIND_TRAIL_PARAMS = [
+    {
+        name: 'texRate', min: 0, max: 2, step: 0.01,
+        title: 'Texture cycles per second before the speed term'
+    },
+    {
+        name: 'texVelRate', min: 0, max: 40, step: 0.1,
+        title: 'How strongly wind speed speeds the texture'
+    },
+    {
+        name: 'texVelExp', min: 0, max: 1, step: 0.01,
+        title: 'Log-scale base for the texture speed term. 0 or 1 is linear'
+    },
+    {
+        name: 'trailWidth', min: 0.5, max: 40, step: 0.1,
+        title: 'Pixel width of the trail'
+    },
+    {
+        name: 'trailAdvance', min: 2, max: 50, step: 0.1,
+        title: 'Pixel distance between trail points'
+    },
+    {
+        name: 'trailVelExp', min: 0, max: 1, step: 0.01,
+        title: 'Velocity exponent for trail spacing. 0 keeps a constant advance'
+    },
+    {
+        name: 'minVelocity', min: 0, max: 40, step: 0.1,
+        title: 'Wind slower than this, in m/s, keeps the previous direction'
+    },
+    {
+        name: 'maxVelocity', min: 1, max: 80, step: 0.5,
+        title: 'Wind speed, in m/s, that maps to the top of the velocity scale'
+    },
+]
+
 // Wrapper around a Terrier layer
 export default class Layer {
 
@@ -84,7 +120,19 @@ export default class Layer {
         this.renderScale = this._teaseOutParam(params,'renderScale',0.5)
         this.timeRange = this._teaseOutParam(params,'timeRange',null)
         this.startFrame = this._teaseOutParam(params,'startFrame','current')
-        this.arrows = this._teaseOutParam(params,'arrows',null)
+        this.trails = this._teaseOutParam(params,'trails',null)
+        if (this.trails) {
+            const defaults = this.terrierOvl && this.terrierOvl.terrierModule
+                ? this.terrierOvl.terrierModule.windTrailDefaults()
+                : null
+            if (defaults) {
+                WIND_TRAIL_PARAMS.forEach((param) => {
+                    if (this.trails[param.name] == null && defaults[param.name] != null) {
+                        this.trails[param.name] = Number(defaults[param.name])
+                    }
+                })
+            }
+        }
 
         this.source = this._teaseOutParam(params,'source',null)
         this.sources = this._teaseOutParam(params,'sources',null)
@@ -107,8 +155,8 @@ export default class Layer {
                 if (this.loadCallback) {
                     params['loadCallback'] = this.loadCallback
                 }
-                if (this.arrows) {
-                    params['arrows'] = this.arrows
+                if (this.trails) {
+                    params['trails'] = this.trails
                 }
                 params['frameInfo'] = this.frameInfo
                 if (this.source) {
@@ -181,6 +229,35 @@ export default class Layer {
         if (this.layer != null) {
             this.layer.setImportanceScale(Math.min(32, Math.max(1, n)))
         }
+    }
+
+    trailParamUpdate(name, value) {
+        const numeric = Number(value)
+        if (this.trails) {
+            this.trails[name] = numeric
+        }
+        if (this.layer != null) {
+            this.layer.setTrailParam(name, numeric)
+        }
+    }
+
+    // Put every live trail slider back to TrrWindTrails.defaults().
+    resetTrailParams() {
+        const defaults = this.terrierOvl && this.terrierOvl.terrierModule
+            ? this.terrierOvl.terrierModule.windTrailDefaults()
+            : null
+        if (!defaults) {
+            return null
+        }
+        const next = {}
+        WIND_TRAIL_PARAMS.forEach((param) => {
+            if (defaults[param.name] != null) {
+                const value = Number(defaults[param.name])
+                next[param.name] = value
+                this.trailParamUpdate(param.name, value)
+            }
+        })
+        return next
     }
 
     // Change the level being displayed

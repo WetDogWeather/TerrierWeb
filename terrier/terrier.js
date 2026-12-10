@@ -70,7 +70,7 @@ function preRunWithoutBlockingSourceMap() {
  * for you with the startLayer() call.  But once you have a TerrierLayer,
  * you can modify it with this object.
  **/
-const WIND_TRAIL_FIELDS = ['trailCount', 'trailLifetime', 'texRate', 'texVelRate', 'texVelExp', 'trailWidth', 'trailAdvance', 'trailVelExp', 'minVelocity', 'maxVelocity']
+const WIND_TRAIL_FIELDS = ['trailCount', 'trailLifetime', 'texRate', 'texVelRate', 'texVelExp', 'trailWidth', 'trailAdvance', 'centerCount', 'minLength', 'trailVelExp', 'minVelocity', 'maxVelocity', 'turnAngleLimit', 'turnErrorLimit', 'fadeIn', 'fadeOut', 'trailOpacity', 'texPeriod', 'texOffsetX', 'texOffsetY']
 
 function applyWindTrailFields(target, values) {
     if (!target || !values) {
@@ -659,7 +659,7 @@ class TerrierLayer {
     /**
      * Update one live wind-trail parameter. Stored values are copied onto the
      * trail object at startup. Later changes go straight to the wind controller.
-     * @param {string} name trailCount, trailLifetime, texRate, texVelRate, texVelExp, trailWidth, trailAdvance, trailVelExp, minVelocity, or maxVelocity
+     * @param {string} name trailCount, trailLifetime, texRate, texVelRate, texVelExp, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, or texOffsetY
      * @param {number} value
      */
     setTrailParam(name, value) {
@@ -716,6 +716,30 @@ class TerrierLayer {
         this.colorMap = colorMap
         this.state.controller.colorMap = colorMap
         globalThis.Module.repaint()
+    }
+
+    /**
+     * Optional speed color map for wind trails.
+     * Pass null or omit the map to use the trail texture's own color and alpha.
+     * When a map is set, the trail uses those colors and only the texture's alpha.
+     * @param {TrrShaderColorMap|null} colorMap
+     */
+    setTrailColorMap(colorMap) {
+        this.trailColorMap = colorMap || null
+        const controller = this.state && this.state.controller
+        if (!controller) {
+            return
+        }
+        try {
+            if (colorMap) {
+                controller.setTrailColorMap(colorMap)
+            } else {
+                controller.clearTrailColorMap()
+            }
+            globalThis.Module.repaint()
+        } catch (e) {
+            // The loaded module may predate trail color maps.
+        }
     }
 
     /**
@@ -876,9 +900,19 @@ class TerrierOverlay {
      * 'texVelExp', log-scale base for that speed term. 0 or 1 is linear.
      * 'trailWidth', pixel width of the trail.
      * 'trailAdvance', pixel distance between trail points.
+     * 'centerCount', how many centers each trail integrates, from 2 to 64.
+     * 'minLength', minimum path length in pixels. A trail that stops short of this is hidden.
      * 'trailVelExp', velocity exponent for trail spacing. 0 keeps a constant advance.
      * 'minVelocity', wind slower than this, in m/s, keeps the previous direction.
      * 'maxVelocity', wind speed in m/s that maps to the top of the velocity scale.
+     * 'turnAngleLimit', cosine of the widest turn allowed. 1 is straight ahead and -1 allows a reversal. The trail also limits turns from its width and advance, and uses the stricter of the two.
+     * 'turnErrorLimit', accumulated turn error allowed before the trail stops. Higher lets it bend through sharper wind.
+     * 'fadeIn', seconds for a new trail to fade in.
+     * 'fadeOut', seconds for a trail to fade out at the end of its life.
+     * 'trailOpacity', trail alpha from 0 to 1, separate from the wind raster opacity.
+     * 'texPeriod', how many times the texture repeats along the trail.
+     * 'texOffsetX', texture shift across the trail.
+     * 'texOffsetY', texture shift along the trail.
      * 'trailCount', how many wind trails to keep. Changing it resizes the live set.
      * 'trailLifetime', longest a trail stays up, in seconds. New trails vary down to a fifth of this.
      * Omitted numeric values use TrrWindTrails.defaults().
@@ -1955,7 +1989,7 @@ class TerrierModule {
     /**
      * Default numeric TrrWindTrails parameters from the native module.
      * The values live on TrrWindTrails and are not copied here.
-     * @returns {Object|null} trailCount, trailLifetime, trailWidth, trailAdvance, trailVelExp, minVelocity, maxVelocity, texRate, texVelRate, texVelExp
+     * @returns {Object|null} trailCount, trailLifetime, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, texRate, texVelRate, texVelExp, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, texOffsetY
      */
     windTrailDefaults() {
         const Type = globalThis.Module && globalThis.Module.TrrWindTrails
@@ -1992,6 +2026,25 @@ class TerrierModule {
                 sample.delete()
             }
         }
+    }
+
+    /**
+     * Wind speed color maps the raster and the trails can share.
+     * Each entry is { id, name, map }.
+     */
+    windColorMaps() {
+        const entries = [
+            ['grey', 'Grey', Terrier.WIND_COLORS_GREY],
+            ['color', 'Color', Terrier.WIND_COLORS_NOT_GREY],
+            ['noaa', 'NOAA', Terrier.WIND_NOAA],
+        ]
+        const maps = []
+        entries.forEach((entry) => {
+            if (entry[2]) {
+                maps.push({ id: entry[0], name: entry[1], map: entry[2] })
+            }
+        })
+        return maps
     }
 
     /**

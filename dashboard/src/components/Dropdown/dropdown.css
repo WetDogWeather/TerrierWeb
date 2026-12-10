@@ -64,6 +64,11 @@
   margin-top: 8px;
 }
 
+.trail-color-map {
+  max-width: 240px;
+  margin-bottom: 8px;
+}
+
 #frame-text {
   font-size: 8px;
   width: 240px;

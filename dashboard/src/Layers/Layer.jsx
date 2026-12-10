@@ -1,5 +1,32 @@
 import React from 'react'
 
+// Remembered across reloads, same as the overlay and basemap picks in App.
+const WIND_TRAIL_PREFS = 'dashboard.windTrails'
+// Raster starts on the NOAA ramp. Trails start on the texture's own color.
+const DEFAULT_RASTER_COLOR_MAP = 'noaa'
+const DEFAULT_TRAIL_COLOR_MAP = ''
+
+function readWindTrailPrefs() {
+    try {
+        const raw = localStorage.getItem(WIND_TRAIL_PREFS)
+        if (!raw) {
+            return null
+        }
+        const parsed = JSON.parse(raw)
+        return parsed && typeof parsed === 'object' ? parsed : null
+    } catch (e) {
+        return null
+    }
+}
+
+function writeWindTrailPrefs(prefs) {
+    try {
+        localStorage.setItem(WIND_TRAIL_PREFS, JSON.stringify(prefs))
+    } catch (e) {
+        // Private mode or a full quota can reject writes. The UI still works.
+    }
+}
+
 // Live wind-trail controls. Numeric defaults come from TrrWindTrails.defaults().
 export const WIND_TRAIL_PARAMS = [
     {
@@ -31,6 +58,14 @@ export const WIND_TRAIL_PARAMS = [
         title: 'Pixel distance between trail points'
     },
     {
+        name: 'centerCount', min: 2, max: 64, step: 1, fallback: 30,
+        title: 'How many centers each trail integrates. 64 is the maximum the shader can hold'
+    },
+    {
+        name: 'minLength', min: 1, max: 200, step: 1, fallback: 0,
+        title: 'Minimum path length, in pixels. A trail that stops short of this is hidden entirely'
+    },
+    {
         name: 'trailVelExp', min: 0, max: 1, step: 0.01,
         title: 'Velocity exponent for trail spacing. 0 keeps a constant advance'
     },
@@ -41,6 +76,38 @@ export const WIND_TRAIL_PARAMS = [
     {
         name: 'maxVelocity', min: 1, max: 80, step: 0.5,
         title: 'Wind speed, in m/s, that maps to the top of the velocity scale'
+    },
+    {
+        name: 'turnAngleLimit', min: -1, max: 1, step: 0.01,
+        title: 'Cosine of the widest turn allowed. 1 is straight ahead and -1 allows a reversal. The trail also limits turns from its width and advance, and uses the stricter of the two'
+    },
+    {
+        name: 'turnErrorLimit', min: 0, max: 30, step: 0.1,
+        title: 'Accumulated turn error allowed before the trail stops. Higher lets it bend through sharper wind'
+    },
+    {
+        name: 'fadeIn', min: 0, max: 15, step: 0.05,
+        title: 'Seconds for a new trail to fade in'
+    },
+    {
+        name: 'fadeOut', min: 0, max: 15, step: 0.05,
+        title: 'Seconds for a trail to fade out at the end of its life'
+    },
+    {
+        name: 'trailOpacity', min: 0, max: 1, step: 0.01, fallback: 1,
+        title: 'Trail alpha, separate from the wind raster opacity'
+    },
+    {
+        name: 'texPeriod', min: 0, max: 4, step: 0.01,
+        title: 'How many times the texture repeats along the trail'
+    },
+    {
+        name: 'texOffsetX', min: -1, max: 1, step: 0.01,
+        title: 'Texture shift across the trail'
+    },
+    {
+        name: 'texOffsetY', min: -1, max: 1, step: 0.01,
+        title: 'Texture shift along the trail'
     },
 ]
 
@@ -129,6 +196,8 @@ export default class Layer {
         this.timeRange = this._teaseOutParam(params,'timeRange',null)
         this.startFrame = this._teaseOutParam(params,'startFrame','current')
         this.trails = this._teaseOutParam(params,'trails',null)
+        this.rasterColorMapId = this.trails ? DEFAULT_RASTER_COLOR_MAP : ''
+        this.trailColorMapId = DEFAULT_TRAIL_COLOR_MAP
         if (this.trails) {
             const defaults = this.terrierOvl && this.terrierOvl.terrierModule
                 ? this.terrierOvl.terrierModule.windTrailDefaults()
@@ -137,9 +206,12 @@ export default class Layer {
                 WIND_TRAIL_PARAMS.forEach((param) => {
                     if (this.trails[param.name] == null && defaults[param.name] != null) {
                         this.trails[param.name] = Number(defaults[param.name])
+                    } else if (this.trails[param.name] == null && param.fallback != null) {
+                        this.trails[param.name] = param.fallback
                     }
                 })
             }
+            this._restoreWindTrailPrefs()
         }
 
         this.source = this._teaseOutParam(params,'source',null)
@@ -167,6 +239,10 @@ export default class Layer {
                     params['trails'] = this.trails
                 }
                 params['frameInfo'] = this.frameInfo
+                const activeMap = this.getColorMap()
+                if (activeMap) {
+                    params['colorMap'] = activeMap
+                }
                 if (this.source) {
                     // Start with a hard defined visual layer
                     params['source'] = this.source
@@ -194,26 +270,71 @@ export default class Layer {
             this.dataSampleUpdate(this.dataSampleType);
             this.opacityUpdate(this.opacity);
             this.minImportanceUpdate(this.minImportance);
+            if (this.trails) {
+                this.trailColorMapUpdate(this.trailColorMapId || '')
+            }
         }
     }
 
-    colorUpdate(isNowColored) {
-        var newShaderColorMap;
+    colorMapChoices() {
+        const module = this.terrierOvl && this.terrierOvl.terrierModule
+        if (module && module.windColorMaps) {
+            return module.windColorMaps()
+        }
+        return []
+    }
 
-        if (isNowColored) {
-            newShaderColorMap = this.colorsNotGrey;
-        } else {
-            newShaderColorMap = this.colorsGrey;
+    colorMapById(id) {
+        if (!id) {
+            return null
+        }
+        const choice = this.colorMapChoices().find((entry) => entry.id === id)
+        return choice ? choice.map : null
+    }
+
+    colorUpdate(isNowColored) {
+        this.colored = isNowColored
+        let newShaderColorMap = isNowColored ? this.colorsNotGrey : this.colorsGrey
+        if (this.trails && this.rasterColorMapId) {
+            const chosen = this.colorMapById(this.rasterColorMapId)
+            if (chosen) {
+                newShaderColorMap = chosen
+            }
         }
 
-        if (this.layer != null) {
+        if (this.layer != null && newShaderColorMap) {
             this.layer.setColorMap(newShaderColorMap)
             if (this.snowColors) {
                 this.layer.setSnowColorMap(this.snowColors)
             }
         }
 
-        this.colored = isNowColored;
+        if (typeof this.onVisualChange === 'function') {
+            this.onVisualChange()
+        }
+    }
+
+    // Speed color map for the velocity raster. Empty leaves the current map alone.
+    rasterColorMapUpdate(id) {
+        this.rasterColorMapId = id || ''
+        this.colored = id !== 'grey'
+        const chosen = this.colorMapById(this.rasterColorMapId)
+        if (this.layer != null && chosen) {
+            this.layer.setColorMap(chosen)
+        }
+        if (typeof this.onVisualChange === 'function') {
+            this.onVisualChange()
+        }
+        this._saveWindTrailPrefs()
+    }
+
+    // Empty id clears the trail map so the texture's color and alpha are used.
+    trailColorMapUpdate(id) {
+        this.trailColorMapId = id || ''
+        if (this.layer != null) {
+            this.layer.setTrailColorMap(this.colorMapById(this.trailColorMapId))
+        }
+        this._saveWindTrailPrefs()
     }
 
     dataSampleUpdate(n) {
@@ -247,24 +368,74 @@ export default class Layer {
         if (this.layer != null) {
             this.layer.setTrailParam(name, numeric)
         }
+        this._saveWindTrailPrefs()
     }
 
-    // Put every live trail slider back to TrrWindTrails.defaults().
+    // Overlay a previous session on the native defaults. Unknown color map
+    // ids are left alone so a missing ramp does not blank the control.
+    _restoreWindTrailPrefs() {
+        const saved = readWindTrailPrefs()
+        if (!saved) {
+            return
+        }
+        const params = saved.params
+        if (params && typeof params === 'object') {
+            WIND_TRAIL_PARAMS.forEach((param) => {
+                const value = Number(params[param.name])
+                if (!Number.isFinite(value)) {
+                    return
+                }
+                this.trails[param.name] = Math.min(param.max, Math.max(param.min, value))
+            })
+        }
+        if (typeof saved.rasterColorMapId === 'string' && this.colorMapById(saved.rasterColorMapId)) {
+            this.rasterColorMapId = saved.rasterColorMapId
+            this.colored = saved.rasterColorMapId !== 'grey'
+        }
+        if (saved.trailColorMapId === '' ||
+            (typeof saved.trailColorMapId === 'string' && this.colorMapById(saved.trailColorMapId))) {
+            this.trailColorMapId = saved.trailColorMapId || ''
+        }
+    }
+
+    _saveWindTrailPrefs() {
+        if (!this.trails) {
+            return
+        }
+        const params = {}
+        WIND_TRAIL_PARAMS.forEach((param) => {
+            const value = Number(this.trails[param.name])
+            if (Number.isFinite(value)) {
+                params[param.name] = value
+            }
+        })
+        writeWindTrailPrefs({
+            params,
+            rasterColorMapId: this.rasterColorMapId || '',
+            trailColorMapId: this.trailColorMapId || '',
+        })
+    }
+
+    // Put every saved trail value back to its default, including both color maps.
     resetTrailParams() {
         const defaults = this.terrierOvl && this.terrierOvl.terrierModule
             ? this.terrierOvl.terrierModule.windTrailDefaults()
             : null
-        if (!defaults) {
-            return null
-        }
         const next = {}
         WIND_TRAIL_PARAMS.forEach((param) => {
-            if (defaults[param.name] != null) {
-                const value = Number(defaults[param.name])
-                next[param.name] = value
-                this.trailParamUpdate(param.name, value)
+            const fromNative = defaults && defaults[param.name] != null
+                ? Number(defaults[param.name])
+                : null
+            const value = Number.isFinite(fromNative) ? fromNative
+                : (param.fallback != null ? Number(param.fallback) : null)
+            if (!Number.isFinite(value)) {
+                return
             }
+            next[param.name] = value
+            this.trailParamUpdate(param.name, value)
         })
+        this.rasterColorMapUpdate(DEFAULT_RASTER_COLOR_MAP)
+        this.trailColorMapUpdate(DEFAULT_TRAIL_COLOR_MAP)
         return next
     }
 
@@ -285,6 +456,12 @@ export default class Layer {
     }
 
     getColorMap() {
+        if (this.trails && this.rasterColorMapId) {
+            const chosen = this.colorMapById(this.rasterColorMapId)
+            if (chosen) {
+                return chosen
+            }
+        }
         if (this.colored) {
             return this.colorsNotGrey;
         } else {

@@ -235,6 +235,7 @@ function App() {
   const [controlsVisible, setControlsVisible] = useState(true)
   const [legendVisible, setLegendVisible] = useState(readLegendVisible)
   const [legendValue, setLegendValue] = useState(null)
+  const [legendRevision, setLegendRevision] = useState(0)
   const [snapFrame, setSnapFrame] = useState(false)
   const [outputSlices, setOutputSlices] = useState(false)
   const [curLayer, setCurLayer] = useState(-1)
@@ -590,7 +591,7 @@ function App() {
             'units': variable.units,
             'enumValues': [],
             'frameInfo': outputSlices,
-            'colorsGrey': colorMap,
+            'colorsGrey': Terrier.WIND_COLORS_GREY,
             'colors': colorMap,
             'trails': {},
             'timeRange': timeRange,
@@ -779,6 +780,9 @@ function App() {
 
   // Decide if we can actually display a legend or the media controls
   const canDisplayLegend = legendVisible && curLayer >= 0 && curLayer < layers.length
+  if (canDisplayLegend) {
+    layers[curLayer].onVisualChange = () => setLegendRevision((n) => n + 1)
+  }
   const canDisplayMediaControls = curTime != Number.NEGATIVE_INFINITY && layers.length > 0 && curLayer >= 0 && curLayer < layers.length
 
   return (
@@ -812,7 +816,7 @@ function App() {
           </>
         }
         {canDisplayLegend 
-          && <Legend colorMap={layers[curLayer].getColorMap()} enumValues={enumValues} units={units} value={legendValue} />
+          && <Legend key={curLayer + '-' + legendRevision} colorMap={layers[curLayer].getColorMap()} enumValues={enumValues} units={units} value={legendValue} />
         }
       <Map stackName={stackName} 
              stackAuth={stackAuth}

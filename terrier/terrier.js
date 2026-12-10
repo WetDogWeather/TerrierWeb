@@ -70,7 +70,7 @@ function preRunWithoutBlockingSourceMap() {
  * for you with the startLayer() call.  But once you have a TerrierLayer,
  * you can modify it with this object.
  **/
-const WIND_TRAIL_FIELDS = ['trailCount', 'trailLifetime', 'texRate', 'texVelRate', 'texVelExp', 'trailWidth', 'trailAdvance', 'centerCount', 'minLength', 'trailVelExp', 'minVelocity', 'maxVelocity', 'turnAngleLimit', 'turnErrorLimit', 'fadeIn', 'fadeOut', 'trailOpacity', 'texPeriod', 'texOffsetX', 'texOffsetY']
+const WIND_TRAIL_FIELDS = ['trailCount', 'trailLifetime', 'texRate', 'texVelRate', 'texVelExp', 'trailWidth', 'trailAdvance', 'centerCount', 'minLength', 'trailVelExp', 'minVelocity', 'maxVelocity', 'turnAngleLimit', 'turnErrorLimit', 'fadeIn', 'fadeOut', 'trailOpacity', 'texPeriod', 'texOffsetX', 'texOffsetY', 'sampleMode']
 
 function applyWindTrailFields(target, values) {
     if (!target || !values) {
@@ -659,7 +659,7 @@ class TerrierLayer {
     /**
      * Update one live wind-trail parameter. Stored values are copied onto the
      * trail object at startup. Later changes go straight to the wind controller.
-     * @param {string} name trailCount, trailLifetime, texRate, texVelRate, texVelExp, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, or texOffsetY
+     * @param {string} name trailCount, trailLifetime, texRate, texVelRate, texVelExp, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, texOffsetY, or sampleMode
      * @param {number} value
      */
     setTrailParam(name, value) {
@@ -913,6 +913,7 @@ class TerrierOverlay {
      * 'texPeriod', how many times the texture repeats along the trail.
      * 'texOffsetX', texture shift across the trail.
      * 'texOffsetY', texture shift along the trail.
+     * 'sampleMode', how the trail reads the wind target. 0 is nearest, 1 is bilinear, 2 is cubic.
      * 'trailCount', how many wind trails to keep. Changing it resizes the live set.
      * 'trailLifetime', longest a trail stays up, in seconds. New trails vary down to a fifth of this.
      * Omitted numeric values use TrrWindTrails.defaults().
@@ -1989,7 +1990,7 @@ class TerrierModule {
     /**
      * Default numeric TrrWindTrails parameters from the native module.
      * The values live on TrrWindTrails and are not copied here.
-     * @returns {Object|null} trailCount, trailLifetime, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, texRate, texVelRate, texVelExp, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, texOffsetY
+     * @returns {Object|null} trailCount, trailLifetime, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, texRate, texVelRate, texVelExp, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, texOffsetY, sampleMode
      */
     windTrailDefaults() {
         const Type = globalThis.Module && globalThis.Module.TrrWindTrails

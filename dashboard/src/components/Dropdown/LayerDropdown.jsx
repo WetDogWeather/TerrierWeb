@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import './dropdown.css'
-import { WIND_TRAIL_PARAMS } from '../../Layers/Layer.jsx'
+import { WIND_TRAIL_PARAMS, normalizeTrailSampleMode } from '../../Layers/Layer.jsx'
+
+const TRAIL_SAMPLE_CHOICES = [
+    { mode: 0, label: 'Nearest' },
+    { mode: 1, label: 'Linear' },
+    { mode: 2, label: 'Cubic' },
+]
 
 function formatTrailValue(value) {
     const n = Number(value)
@@ -32,11 +38,28 @@ function WindTrailControls({ layer, onRasterReset }) {
         return initial
     })
     const [colorMapId, setColorMapId] = useState(layer.trailColorMapId || '')
+    const [sampleMode, setSampleMode] = useState(() => normalizeTrailSampleMode(layer.trails.sampleMode))
     const choices = layer.colorMapChoices()
 
     return (
         <>
             <h3 key={'trails-' + layer.layerName}>Wind trails</h3>
+            <p title='How each trail step reads the wind target. Nearest takes one texel, linear blends the surrounding four, and cubic uses a 4×4 Mitchell kernel.'>Trail sampling</p>
+            <div className='dropdown-input'>
+                {TRAIL_SAMPLE_CHOICES.map((choice) => (
+                    <span key={choice.mode}>
+                        <input type='radio'
+                            id={`trail-sample-${choice.mode}-${layer.layerName}`}
+                            name={`trail-sample-${layer.layerName}`}
+                            checked={sampleMode === choice.mode}
+                            onChange={() => {
+                                setSampleMode(choice.mode)
+                                layer.trailSampleUpdate(choice.mode)
+                            }} />
+                        <label htmlFor={`trail-sample-${choice.mode}-${layer.layerName}`}>{choice.label}</label>
+                    </span>
+                ))}
+            </div>
             <p title='When set, trails use this speed color map and only the texture alpha. Texture keeps the image color and alpha.'>Trail color</p>
             <ColorMapSelect label='Trail color map'
                 value={colorMapId}
@@ -67,6 +90,7 @@ function WindTrailControls({ layer, onRasterReset }) {
                 if (next) {
                     setValues((prev) => ({ ...prev, ...next }))
                 }
+                setSampleMode(normalizeTrailSampleMode(layer.trails.sampleMode))
                 setColorMapId(layer.trailColorMapId || '')
                 onRasterReset(layer.rasterColorMapId || 'noaa')
             }}>Reset to defaults</button>

@@ -433,6 +433,43 @@ main_loop:
   var proc = new Function("gl", code)
   return proc(gl)
 }
+
+function matrix16(m) {
+  return m && m.length === 16 ? m : null
+}
+
+// Names changed in MapLibre 4.4, and the current mercator transform keeps the
+// snap private as _alignedProjMatrix.
+function projMatrixOf(src) {
+  if (!src) return null
+  return matrix16(src.modelViewProjectionMatrix) || matrix16(src.projMatrix)
+}
+
+function alignedMatrixOf(src) {
+  if (!src) return null
+  return matrix16(src.alignedModelViewProjectionMatrix) || matrix16(src.alignedProjMatrix) || matrix16(src._alignedProjMatrix)
+}
+
+// gl-matrix translate only rewrites the translation column, so a real pixel snap
+// matches the camera matrix everywhere else. Anything else is a different transform.
+function isPixelSnapOf(aligned, proj) {
+  if (!matrix16(aligned) || !matrix16(proj)) return false
+  for (let i = 0; i < 12; i++) {
+    const d = aligned[i] - proj[i]
+    if (d > 1e-9 || d < -1e-9) return false
+  }
+  return true
+}
+
+function mapLibreMatrices(renderArg) {
+  const legacyTransform = Module.map && Module.map.transform
+  // The render argument is the matrix for this frame. map.transform can be a
+  // different, stale object, so it only supplies the snap of that same matrix.
+  const proj = projMatrixOf(renderArg) || projMatrixOf(legacyTransform)
+  if (!proj) return null
+  const aligned = alignedMatrixOf(renderArg) || alignedMatrixOf(legacyTransform)
+  return { proj: proj, aligned: isPixelSnapOf(aligned, proj) ? aligned : proj }
+}
 // end include: /Users/timsylvester/src/wdw/Emscripten/emscripten/src/js/savestate.js
 // include: /Users/timsylvester/src/wdw/Emscripten/emscripten/src/js/scope-extensions.js
 "use strict";
@@ -1370,8 +1407,8 @@ function dbg(...args) {
 // === Body ===
 
 var ASM_CONSTS = {
-  270804: ($0) => { const v = Emval.toValue($0); v.product = v.product || null; v.level = v.level || null; if (!v.product || v.product.length == 0) { v.product = null; } if (Array.isArray(v.proj)) { v.proj = v.proj[0]; } if (v.minVal == null) { v.minVal = 0.0; } if (v.maxVal == null) { v.maxVal = 0.0; } if (v.level == null) { v.level == "none"; } if (v.timeSlices && Array.isArray(v.timeSlices)) { v.timeSlices.forEach(s => s.product = s.product || null); } },  
- 271248: ($0, $1, $2) => { _jsAsyncFetchJSON(Emval.toValue($0), Emval.toValue($1), $2); }
+  274724: ($0) => { const v = Emval.toValue($0); v.product = v.product || null; v.level = v.level || null; if (!v.product || v.product.length == 0) { v.product = null; } if (Array.isArray(v.proj)) { v.proj = v.proj[0]; } if (v.minVal == null) { v.minVal = 0.0; } if (v.maxVal == null) { v.maxVal = 0.0; } if (v.level == null) { v.level == "none"; } if (v.timeSlices && Array.isArray(v.timeSlices)) { v.timeSlices.forEach(s => s.product = s.product || null); } },  
+ 275168: ($0, $1, $2) => { _jsAsyncFetchJSON(Emval.toValue($0), Emval.toValue($1), $2); }
 };
 
 // end include: preamble.js
@@ -12416,17 +12453,17 @@ var ASM_CONSTS = {
             const height = Module.canvas.height;
             const center = Module.map.getCenter();
             const zoom = Module.map.getZoom();
-            const fieldOfView = Module.map._fov * 180 / Math.PI;
+            //const fieldOfView = Module.map._fov * 180 / Math.PI;
             const tileSize = 256; //Module.map.transform.tileSize;
             // maplibre 5+ passes the matrix in the render input; maplibre 6 has no map.transform
-            const legacyTransform = Module.map.transform;
-            const projMatrix = (matrix && matrix.modelViewProjectionMatrix) ||
-              (legacyTransform && (legacyTransform.projMatrix || legacyTransform.modelViewProjectionMatrix));
-            if (projMatrix == undefined) {
+            const matrices = mapLibreMatrices(matrix);
+            if (!matrices) {
               console.log("Unable to find projection matrix for MapLibre.  No rendering.")
+              stack.pop();
               return
             }
-            Module.overlay.render(width, height, tileSize, center.lng, center.lat, zoom, 0.0, projMatrix, true);
+            Module.overlay.render(width, height, tileSize, center.lng, center.lat, zoom, 0.0,
+              matrices.proj, matrices.aligned, true);
   
             Module.lastRenderTime = new Date().getTime();
         }
@@ -12604,7 +12641,7 @@ var ASM_CONSTS = {
                                         tileSize, 
                                         extent.center.longitude, extent.center.latitude, 
                                         0.0, worldSize, 
-                                        transform, true);    
+                                        transform, transform, true);    
                   Module.lastRenderTime = new Date().getTime();
               }
               stack.pop();
@@ -12743,9 +12780,16 @@ var ASM_CONSTS = {
           const width = Module.canvas.width;
           const height = Module.canvas.height;
           const tileSize = 128;
+          const projMatrix = projMatrixOf(transform);
+          if (!projMatrix) {
+            stack.pop();
+            return
+          }
+          const alignedCandidate = alignedMatrixOf(transform);
+          const alignedMatrix = isPixelSnapOf(alignedCandidate, projMatrix) ? alignedCandidate : projMatrix;
           Module.overlay.render(width, height, tileSize, 
             transform.centerLng, transform.centerLat, transform.zoom, transform.worldSize,
-            transform.projMatrix, false);
+            projMatrix, alignedMatrix, false);
   
           Module.lastRenderTime = new Date().getTime();
         }

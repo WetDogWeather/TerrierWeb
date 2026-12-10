@@ -5,6 +5,13 @@ const WIND_TRAIL_PREFS = 'dashboard.windTrails'
 // Raster starts on the NOAA ramp. Trails start on the texture's own color.
 const DEFAULT_RASTER_COLOR_MAP = 'noaa'
 const DEFAULT_TRAIL_COLOR_MAP = ''
+const DEFAULT_TRAIL_SAMPLE_MODE = 2
+
+// 0 nearest, 1 bilinear, 2 cubic. Anything else falls back.
+export function normalizeTrailSampleMode(value, fallback = DEFAULT_TRAIL_SAMPLE_MODE) {
+    const n = Number(value)
+    return n === 0 || n === 1 || n === 2 ? n : fallback
+}
 
 function readWindTrailPrefs() {
     try {
@@ -202,6 +209,9 @@ export default class Layer {
             const defaults = this.terrierOvl && this.terrierOvl.terrierModule
                 ? this.terrierOvl.terrierModule.windTrailDefaults()
                 : null
+            const sampleFallback = defaults && defaults.sampleMode != null
+                ? defaults.sampleMode
+                : DEFAULT_TRAIL_SAMPLE_MODE
             if (defaults) {
                 WIND_TRAIL_PARAMS.forEach((param) => {
                     if (this.trails[param.name] == null && defaults[param.name] != null) {
@@ -211,6 +221,9 @@ export default class Layer {
                     }
                 })
             }
+            this.trails.sampleMode = this.trails.sampleMode == null
+                ? normalizeTrailSampleMode(sampleFallback)
+                : normalizeTrailSampleMode(this.trails.sampleMode)
             this._restoreWindTrailPrefs()
         }
 
@@ -337,6 +350,18 @@ export default class Layer {
         this._saveWindTrailPrefs()
     }
 
+    // How a trail reads the wind target. 0 nearest, 1 bilinear, 2 cubic.
+    trailSampleUpdate(mode) {
+        const sampleMode = normalizeTrailSampleMode(mode)
+        if (this.trails) {
+            this.trails.sampleMode = sampleMode
+        }
+        if (this.layer != null) {
+            this.layer.setTrailParam('sampleMode', sampleMode)
+        }
+        this._saveWindTrailPrefs()
+    }
+
     dataSampleUpdate(n) {
         this.dataSampleType = n;
 
@@ -396,6 +421,9 @@ export default class Layer {
             (typeof saved.trailColorMapId === 'string' && this.colorMapById(saved.trailColorMapId))) {
             this.trailColorMapId = saved.trailColorMapId || ''
         }
+        if (params && Object.prototype.hasOwnProperty.call(params, 'sampleMode')) {
+            this.trails.sampleMode = normalizeTrailSampleMode(params.sampleMode, this.trails.sampleMode)
+        }
     }
 
     _saveWindTrailPrefs() {
@@ -409,6 +437,7 @@ export default class Layer {
                 params[param.name] = value
             }
         })
+        params.sampleMode = normalizeTrailSampleMode(this.trails.sampleMode)
         writeWindTrailPrefs({
             params,
             rasterColorMapId: this.rasterColorMapId || '',
@@ -434,6 +463,10 @@ export default class Layer {
             next[param.name] = value
             this.trailParamUpdate(param.name, value)
         })
+        const sampleFallback = defaults && defaults.sampleMode != null
+            ? defaults.sampleMode
+            : DEFAULT_TRAIL_SAMPLE_MODE
+        this.trailSampleUpdate(sampleFallback)
         this.rasterColorMapUpdate(DEFAULT_RASTER_COLOR_MAP)
         this.trailColorMapUpdate(DEFAULT_TRAIL_COLOR_MAP)
         return next

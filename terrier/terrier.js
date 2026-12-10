@@ -114,11 +114,11 @@ class TerrierLayer {
      * Used as the default wind-arrow texture.
      */
     drawArrowIntoCanvas() {
-        var canvas = document.createElement('canvas');
+        let canvas = document.createElement('canvas');
         canvas.width = 190;
         canvas.height = 235;
         let ctx = canvas.getContext('2d');
-        var path = new Path2D('m0 80 79-80 81 80-14.1 14.1-55.9-55.8v181.7h-20v-181.7l-55.8 55.8z');
+        let path = new Path2D('m0 80 79-80 81 80-14.1 14.1-55.9-55.8v181.7h-20v-181.7l-55.8 55.8z');
         ctx.strokeStyle = "white";
         ctx.lineWidth = 20.0;
         ctx.translate(15.0, -10.0);
@@ -152,7 +152,7 @@ class TerrierLayer {
         if ('startFrame' in params) {
             this.startFrame = params['startFrame']
         }
-        var hasImportScale = false
+        let hasImportScale = false
         if ('importFactor' in params) {
             this.importScale = params['importFactor']
             hasImportScale = true
@@ -204,14 +204,18 @@ class TerrierLayer {
         }
 
         // Convert to TrrDataSources
-        var sources = []
+        let sources = []
         jsonSources.forEach(jsonSource => {
+            let level = jsonSource.level
+            if (this.level) {
+                level = this.level
+            }
             let source = new globalThis.Module.TrrDataSource(
                 jsonSource.source,
                 jsonSource.region,
                 jsonSource.product,
                 jsonSource.variable,
-                jsonSource.level,
+                level,
                 jsonSource.interval,
                 jsonSource.temporalType,
                 jsonSource.dataType,
@@ -230,7 +234,7 @@ class TerrierLayer {
             }
             sources.push(source)
         })
-        var temperatureSources = null
+        let temperatureSources = null
         if (temperatureJsonSources != undefined && temperatureJsonSources && temperatureJsonSources.length > 0) {
             temperatureSources = []
             temperatureJsonSources.forEach(jsonSource => {
@@ -259,7 +263,7 @@ class TerrierLayer {
                 temperatureSources.push(source)
             })
         }
-        var precipTypeSources = null
+        let precipTypeSources = null
         if (precipTypeJsonSources != undefined && precipTypeJsonSources && precipTypeJsonSources.length > 0) {
             precipTypeSources = []
             precipTypeJsonSources.forEach(jsonSource => {
@@ -291,7 +295,7 @@ class TerrierLayer {
 
         // Look for a matching controller state below
         let findControllerState = (name) => {
-            for (var key in globalThis.Module.controllerState) {
+            for (let key in globalThis.Module.controllerState) {
                 if (key.toLowerCase() == name.toLowerCase()) {
                     return globalThis.Module.controllerState[key]
                 }
@@ -304,7 +308,7 @@ class TerrierLayer {
         }
         this.dataType = dataType
 
-        var foundState = null
+        let foundState = null
         // TODO: Switch to an a/b/c/d endpoint and set this high
         globalThis.Module.numConnections = Terrier.numConnections
         switch (dataType) {
@@ -329,7 +333,7 @@ class TerrierLayer {
                 }
                 if (this.trails !== null && this.trails !== undefined) {
                     // Optional PNG for the trail. An empty URL keeps the generated texture.
-                    var imageUrl = ''
+                    let imageUrl = ''
                     if ('image' in this.trails && this.trails['image'])
                         imageUrl = this.trails['image']
                     let windTrails = new globalThis.Module.TrrWindTrails(imageUrl)
@@ -349,27 +353,27 @@ class TerrierLayer {
                     }, 0)
                 } else if (this.arrows !== null && this.arrows !== undefined) {
                     // Optional PNG. When omitted, a generated arrow is used.
-                    var imageUrl
+                    let imageUrl
                     if ('image' in this.arrows && this.arrows['image'])
                         imageUrl = this.arrows['image']
                     else
                         imageUrl = this.drawArrowIntoCanvas()
-                    var cutoff = 2.57
+                    let cutoff = 2.57
                     if ('cutoff' in this.arrows && this.arrows['cutoff'] != null)
                         cutoff = this.arrows['cutoff']
-                    var speed = [2.57, 40.0]
+                    let speed = [2.57, 40.0]
                     if ('speed' in this.arrows && this.arrows['speed'])
                         speed = this.arrows['speed']
-                    var minSize = [5, 10]
-                    var maxSize = [20, 40]
+                    let minSize = [5, 10]
+                    let maxSize = [20, 40]
                     if ('size' in this.arrows && this.arrows['size']) {
                         minSize = this.arrows.size[0]
                         maxSize = this.arrows.size[1]
                     }
-                    var layout = [100, 100]
+                    let layout = [100, 100]
                     if ('layout' in this.arrows && this.arrows['layout'])
                         layout = this.arrows['layout']
-                    var colors = [0xFF000000, 0xFF000000]
+                    let colors = [0xFF000000, 0xFF000000]
                     if ('colors' in this.arrows && this.arrows['colors'])
                         colors = this.arrows['colors']
                     let windArrows = new globalThis.Module.TrrWindArrows(cutoff,
@@ -846,8 +850,8 @@ class TerrierLayer {
         if (globalThis.Module === undefined || globalThis.Module.canvas === undefined) {
             return null
         }
-        var ret = this.state.controller.queryValue(x / globalThis.Module.canvas.width, y / globalThis.Module.canvas.height)
-        var loc = this.state.controller.queryLocation(x, y);
+        let ret = this.state.controller.queryValue(x / globalThis.Module.canvas.width, y / globalThis.Module.canvas.height)
+        let loc = this.state.controller.queryLocation(x, y);
         if (!Array.isArray(ret)) {
             ret = [ret]
         }
@@ -873,7 +877,7 @@ class TerrierLayer {
         if (globalThis.Module === undefined || globalThis.Module.canvas === undefined) {
             return null
         }
-        var ret = this.state.controller.queryLocation(x, y);
+        let ret = this.state.controller.queryLocation(x, y);
         if (!Array.isArray(ret)) {
             ret = []
         }
@@ -1005,7 +1009,7 @@ class TerrierOverlay {
      */
     startLayer(layerName,params) {
         // Wrap the layer around the newly updates state
-        var layer = new TerrierLayer(layerName,params,this)
+        let layer = new TerrierLayer(layerName,params,this)
 
         this.activeLayers.add(layer)
 
@@ -1333,7 +1337,7 @@ class TerrierModule {
             true, true, true, true, true, true, true, true
         ]);
         Terrier.PRECIP_RAIN_COLORS = Terrier.createColorMap([
-        0, 
+        -10, 0, 
         0, 2.5, 5.0, 7.5, 
         10.0, 12.5, 15.0, 17.5, 
         20.0, 22.5, 25.0, 27.5, 
@@ -1341,14 +1345,14 @@ class TerrierModule {
         40.0, 42.5, 45.0, 47.5, 
         50.0, 52.5
         ], [
-            0x00000000,
-            0xFFF1F1EF, 0xFFEFF0E8, 0xFFD2F0D2, 0xFFC3E8C5, 
+            0x00F1F1EF, 0x00F1F1EF,
+            0x00F1F1EF, 0xFFEFF0E8, 0xFFD2F0D2, 0xFFC3E8C5, 
             0xFFABE1B1, 0xFF96D8A2, 0xFF7ECE90, 0xFF61C37D, 
             0xFF3FB974, 0xFF19AA65, 0xFF059956, 0xFF048A4C, 
             0xFF067B40, 0xFF086C37, 0xFF03552B, 0xFF01451A, 
             0xFFFFE34F, 0xFFFFCE47, 0xFFFFCB49, 0xFFFFB041,
             0xFFFFA23B, 0xFFFEA13A
-        ], [false,
+        ], [false, false,
             true, true, true, true,
             true, true, true, true,
             true, true, true, true,
@@ -1356,8 +1360,9 @@ class TerrierModule {
             true, true, true, true,
             true, true
         ]);
+
         Terrier.PRECIP_SNOW_COLORS = Terrier.createColorMap([
-        0, 
+        -10, 0, 
         0, 2.5, 5.0, 7.5, 
         10.0, 12.5, 15.0, 17.5, 
         20.0, 22.5, 25.0, 27.5, 
@@ -1365,14 +1370,14 @@ class TerrierModule {
         40.0, 42.5, 45.0, 47.5, 
         50.0, 52.5
         ], [
-            0x00000000,
-            0xFF74C0D1, 0xFF56B6C7, 0xFF8DCADA, 0xFFAAD5DF, 
+            0x00ADD6DF, 0x00ADD6DF,
+            0x00ADD6DF, 0xFF8FC9D7, 0xFF75C1D2, 0xFF4EB4C5, 
             0xFF33A7BF, 0xFF009CB7, 0xFF0190B0, 0xFF0984A7, 
             0xFF03769E, 0xFF0B6893, 0xFF025D8D, 0xFF005080, 
             0xFF003D72, 0xFF023D76, 0xFF012967, 0xFF002061, 
             0xFF94052F, 0xFFC4004E, 0xFFE50267, 0xFFF32E8E,
             0xFFE963AD, 0xFFF32E8E
-        ], [false,
+        ], [false, false,
             true, true, true, true,
             true, true, true, true,
             true, true, true, true,
@@ -1381,7 +1386,7 @@ class TerrierModule {
             true, true
         ]);
         Terrier.PRECIP_FRZR_COLORS = Terrier.createColorMap([
-        0, 
+        -10, 0, 
         0, 2.5, 5.0, 7.5, 
         10.0, 12.5, 15.0, 17.5, 
         20.0, 22.5, 25.0, 27.5, 
@@ -1389,14 +1394,14 @@ class TerrierModule {
         40.0, 42.5, 45.0, 47.5, 
         50.0, 52.5
         ], [
-            0x00000000,
-            0xFFF4EEE7, 0xFFFAE5DD, 0xFFFFDDD1, 0xFFFFCEBF, 
+            0x00F4EEE7, 0x00F4EEE7,
+            0x00F4EEE7, 0xFFFAE5DD, 0xFFFFDDD1, 0xFFFFCEBF, 
             0xFFFFC0AF, 0xFFFFB19E, 0xFFFFA38D, 0xFFFF917C, 
             0xFFFF826F, 0xFFFF7162, 0xFFFF6053, 0xFFFF534D, 
             0xFFF9403F, 0xFFF72935, 0xFFEA1B31, 0xFFDB0025, 
             0xFFDA0026, 0xFFBC0022, 0xFFBC0221, 0xFF930625,
             0xFF7B0011, 0xFF780211
-        ], [false,
+        ], [false, false,
             true, true, true, true,
             true, true, true, true,
             true, true, true, true,
@@ -2045,7 +2050,7 @@ class TerrierModule {
             // console.log("loadLibrary() called")
             // Have the main WhirlyGlobe web module load itself
             //  this also kicks off Emscriten
-            var s = document.createElement('script');
+            let s = document.createElement('script');
             s.type = 'text/javascript';
             // Note: May cause problems if you need an absolute path
             s.src = 'WhirlyGlobeWeb.js';
@@ -2180,7 +2185,7 @@ class TerrierModule {
 
         switch (variable.dataType.toLowerCase()) {
             case "reflectivity":
-                return Terrier.REFLECTIVITY_HRRR_COMPATIBLE;
+                return Terrier.PRECIP_RAIN_COLORS;
             case "temperature":
                 return Terrier.TEMP_COLORS_NOT_GREY;
             case "wind_uv":
@@ -2272,7 +2277,7 @@ class TerrierModule {
      */
     fetchStackContents(fetchFunc, failFunc) {
         // TODO: We'll move this into the stack at some point
-        var endpoint = ''
+        let endpoint = ''
         if (this.stackName.includes('localhost')) {
             endpoint = "http://" + this.stackName
         } else {
@@ -2351,7 +2356,7 @@ class TerrierModule {
      * @returns {Array.string} Levels supported for the data type
      */
     variableLevelsForStack(dataType) {
-        var levels = new Set([])
+        let levels = new Set([])
         if (!this.stackContents) {
             return Array.from(levels)
         }
@@ -2380,7 +2385,7 @@ class TerrierModule {
      * @returns {Dict} All the valid layer names for a stack with values that describe the variable.
      */
     variablesForStack() {
-        var variables = {}
+        let variables = {}
         if (!this.stackContents) {
             return Array.from(variables)
         }
@@ -2408,7 +2413,7 @@ class TerrierModule {
      * These can be used to filter variables later.
      */
     regionsForStack() {
-        var regions = new Set([])
+        let regions = new Set([])
         if (!this.stackContents) {
             return Array.from(regions)
         }
@@ -2425,7 +2430,7 @@ class TerrierModule {
      * used to filter in other query functions.
      */
     sourcesForStack() {
-        var sources = new Set([])
+        let sources = new Set([])
         if (!this.stackContents) {
             return Array.from(sources)
         }
@@ -2454,7 +2459,7 @@ class TerrierModule {
      * @returns A list of disambiguated sources to add to a display.
      */
     sourcesForVariable(params) {        
-        var sources = new Array()
+        let sources = new Array()
         if (!this.stackContents) {
             return sources
         }
@@ -2465,28 +2470,28 @@ class TerrierModule {
             console.log("Must at least match to variable name in sourcesForVariable.")
             return
         }
-        var variableMatch = params['variable']
+        let variableMatch = params['variable']
         if (typeof variableMatch != "string") {
             console.log("Must specify variable as single string.")
             return
         }
-        var sourceMatch = 'source' in params ? params['source'] : null
+        let sourceMatch = 'source' in params ? params['source'] : null
         if (typeof sourceMatch == "string") {
             sourceMatch = [sourceMatch]
         }
-        var regionMatch = 'region' in params ? params['region'] : null
+        let regionMatch = 'region' in params ? params['region'] : null
         if (typeof regionMatch == "string") {
             regionMatch = [regionMatch]
         }
-        var boundsMatch = 'bounds' in params ? params['bounds'] : null
-        var productMatch = 'product' in params ? params['product'] : null
+        let boundsMatch = 'bounds' in params ? params['bounds'] : null
+        let productMatch = 'product' in params ? params['product'] : null
         if (typeof productMatch == "string") {
             productMatch = [productMatch]
         }
-        var levelMatch = 'level' in params ? params['level'] : null
-        var intervalMatch = 'interval' in params ? params['interval'] : null
+        let levelMatch = 'level' in params ? params['level'] : null
+        let intervalMatch = 'interval' in params ? params['interval'] : null
         this.stackContents.sources.forEach( source => {
-            var sourceMatched = true
+            let sourceMatched = true
             if (sourceMatch) {  
                 sourceMatched = false
                 sourceMatch.forEach( match => {
@@ -2498,7 +2503,7 @@ class TerrierModule {
 
             if (sourceMatched) {
                 source.regions.forEach( region => {
-                    var regionMatched = true
+                    let regionMatched = true
                     if (regionMatch) {  
                         regionMatched = false
                         regionMatch.forEach( match => {
@@ -2508,7 +2513,7 @@ class TerrierModule {
                         })              
                     }
                     
-                    var boundsMatched = true
+                    let boundsMatched = true
                     if (boundsMatch) {
                         boundsMatched = TerrierInsideOrOnEdgeOneWay(region.geobounds, boundsMatch) ||
                                         TerrierInsideOrOnEdgeOneWay(boundsMatch, region.geobounds) ||
@@ -2517,7 +2522,7 @@ class TerrierModule {
                     }
                     if (regionMatched && boundsMatched) {
                         for (const product of region.products) {
-                            var productMatched = true
+                            let productMatched = true
                             if (productMatch) {  
                                 productMatched = false
                                 productMatch.forEach( match => {
@@ -2528,9 +2533,9 @@ class TerrierModule {
                             }    
 
                             if (productMatched) {
-                                var foundVariable = false
+                                let foundVariable = false
                                 product.variables.forEach( variable => {
-                                    var variableMatched = true
+                                    let variableMatched = true
                                     if (variableMatch) {  
                                         variableMatched = false
                                         if (variableMatch.toLowerCase() == variable.name.toLowerCase()) {
@@ -2538,8 +2543,8 @@ class TerrierModule {
                                         }
                                     }    
                                     if (variableMatched) {
-                                        var levelMatched = true
-                                        var levelName = variable.levels.length > 0 ? variable.levels[0] : "none"
+                                        let levelMatched = true
+                                        let levelName = variable.levels.length > 0 ? variable.levels[0] : "none"
                                         if (levelMatch) {
                                             levelMatched = false
                                             variable.levels.forEach(level => {
@@ -2549,8 +2554,8 @@ class TerrierModule {
                                                 }
                                             })
                                         }
-                                        var intervalMatched = true
-                                        var intervalName = variable.intervals.length > 0 ? variable.intervals[0] : "none"
+                                        let intervalMatched = true
+                                        let intervalName = variable.intervals.length > 0 ? variable.intervals[0] : "none"
                                         if (intervalMatch) {
                                             intervalMatched = false
                                             variable.intervals.forEach(interval => {
@@ -2563,11 +2568,11 @@ class TerrierModule {
                                         if (levelMatched && intervalMatched) {
                                             foundVariable = true
                                             // Tweak the ordering a bit of it's not global
-                                            var drawOrder = source.order
+                                            let drawOrder = source.order
                                             if (region.name != 'global') {
                                                 drawOrder = drawOrder + 1
                                             }
-                                            var newVar = {
+                                            let newVar = {
                                                 source: source.name,
                                                 region: region.name,
                                                 product: product.name,
@@ -2619,7 +2624,7 @@ class TerrierModule {
      * @param {string} layerName 
      */
     sourcesFromLayerName(layerName,level) {
-        var params = {}
+        let params = {}
         if (level !== undefined) {
             params['level'] = level
         }
@@ -2740,14 +2745,14 @@ class TerrierModule {
             },
         
             onDrawLayer(info) {
-                var px = canvasLayer._map.getPixelBounds()
+                let px = canvasLayer._map.getPixelBounds()
                 let far = 10.0
                 let near = -10.0
-                var transform = [2.0/(px.max.x-px.min.x), 0.0, 0.0, 0.0,  
+                let transform = [2.0/(px.max.x-px.min.x), 0.0, 0.0, 0.0,  
                                 0.0, -2.0/(px.max.y-px.min.y), 0.0, 0.0,  
                                 0.0, 0.0, -2.0/(far-near), 0.0,
                                 -(px.max.x+px.min.x)/(px.max.x-px.min.x), (px.max.y+px.min.y)/(px.max.y-px.min.y), -(far+near)/(far-near), 1.0]
-                var geoCenter = canvasLayer._map.getCenter()
+                let geoCenter = canvasLayer._map.getCenter()
                 Terrier.ovl.updateTransform(geoCenter.lng, geoCenter.lat, info.zoom, 0.0, transform)
             }
         })        
@@ -2954,11 +2959,11 @@ class TerrierModule {
 
                 let far = 10.0
                 let near = -10.0
-                var transform = [2.0/(scale*(extents[2]-extents[0])), 0.0, 0.0, 0.0,  
+                let transform = [2.0/(scale*(extents[2]-extents[0])), 0.0, 0.0, 0.0,  
                                 0.0, 2.0/(scale*(extents[3]-extents[1])), 0.0, 0.0,  
                                 0.0, 0.0, -2.0/(far-near), 0.0,
                                 -(scale*(extents[2]+extents[0]))/(scale*(extents[2]-extents[0])), -(scale*(extents[3]+extents[1]))/(scale*(extents[3]-extents[1])), -(far+near)/(far-near), 1.0]
-                var geoCenter = frameState.centerLonLat
+                let geoCenter = frameState.centerLonLat
                 
                 Terrier.ovl.updateTransform(geoCenter[0], geoCenter[1], openLayersMap.getView().getZoom(), worldWidth, transform)
             }
@@ -2984,7 +2989,7 @@ class TerrierModule {
         globalThis.Module.enableRadar = false
         globalThis.Module.enablePrecip = false
         globalThis.Module.enableVisual = false
-        for (var key in globalThis.Module.controllerState) {
+        for (let key in globalThis.Module.controllerState) {
             globalThis.Module.controllerState[key].enabled = false
             // Properly delete controller to avoid WASM memory leaks
             const ctl = globalThis.Module.controllerState[key].controller;

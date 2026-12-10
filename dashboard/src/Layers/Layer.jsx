@@ -128,7 +128,7 @@ export default class Layer {
             return
         }
         if (arg8 !== undefined) {
-            var params = {}
+            let params = {}
             if (arg1 !== undefined) {
                 params['displayName'] = arg1
             }
@@ -241,7 +241,12 @@ export default class Layer {
             if (this.layer == null) {
                 const params = {}
                 if (this.level !== undefined && this.level !== null) {
-                    params['level'] = this.level
+                    if (this.level.length > 0) {
+                        params['level'] = this.level
+                    }
+                }
+                if (!('level' in params) && this.levels.length != 0 && this.levels[0] != 'none') {
+                    params['level'] = this.levels[0]
                 }
                 params['renderScale'] = this.renderScale
                 params['cadence'] = this.timeRange

@@ -1185,7 +1185,7 @@ class TerrierModule {
             true, true, true, true, true, true, true, true
         ]);
         Terrier.PRECIP_RAIN_COLORS = Terrier.createColorMap([
-        0, 
+        -10, 0, 
         0, 2.5, 5.0, 7.5, 
         10.0, 12.5, 15.0, 17.5, 
         20.0, 22.5, 25.0, 27.5, 
@@ -1193,14 +1193,14 @@ class TerrierModule {
         40.0, 42.5, 45.0, 47.5, 
         50.0, 52.5
         ], [
-            0x00000000,
-            0xFFF1F1EF, 0xFFEFF0E8, 0xFFD2F0D2, 0xFFC3E8C5, 
+            0x00F1F1EF, 0x00F1F1EF,
+            0x00F1F1EF, 0xFFEFF0E8, 0xFFD2F0D2, 0xFFC3E8C5, 
             0xFFABE1B1, 0xFF96D8A2, 0xFF7ECE90, 0xFF61C37D, 
             0xFF3FB974, 0xFF19AA65, 0xFF059956, 0xFF048A4C, 
             0xFF067B40, 0xFF086C37, 0xFF03552B, 0xFF01451A, 
             0xFFFFE34F, 0xFFFFCE47, 0xFFFFCB49, 0xFFFFB041,
             0xFFFFA23B, 0xFFFEA13A
-        ], [false,
+        ], [false, false,
             true, true, true, true,
             true, true, true, true,
             true, true, true, true,
@@ -1208,8 +1208,9 @@ class TerrierModule {
             true, true, true, true,
             true, true
         ]);
+
         Terrier.PRECIP_SNOW_COLORS = Terrier.createColorMap([
-        0, 
+        -10, 0, 
         0, 2.5, 5.0, 7.5, 
         10.0, 12.5, 15.0, 17.5, 
         20.0, 22.5, 25.0, 27.5, 
@@ -1217,14 +1218,14 @@ class TerrierModule {
         40.0, 42.5, 45.0, 47.5, 
         50.0, 52.5
         ], [
-            0x00000000,
-            0xFF74C0D1, 0xFF56B6C7, 0xFF8DCADA, 0xFFAAD5DF, 
+            0x00ADD6DF, 0x00ADD6DF,
+            0x00ADD6DF, 0xFF8FC9D7, 0xFF75C1D2, 0xFF4EB4C5, 
             0xFF33A7BF, 0xFF009CB7, 0xFF0190B0, 0xFF0984A7, 
             0xFF03769E, 0xFF0B6893, 0xFF025D8D, 0xFF005080, 
             0xFF003D72, 0xFF023D76, 0xFF012967, 0xFF002061, 
             0xFF94052F, 0xFFC4004E, 0xFFE50267, 0xFFF32E8E,
             0xFFE963AD, 0xFFF32E8E
-        ], [false,
+        ], [false, false,
             true, true, true, true,
             true, true, true, true,
             true, true, true, true,
@@ -1233,7 +1234,7 @@ class TerrierModule {
             true, true
         ]);
         Terrier.PRECIP_FRZR_COLORS = Terrier.createColorMap([
-        0, 
+        -10, 0, 
         0, 2.5, 5.0, 7.5, 
         10.0, 12.5, 15.0, 17.5, 
         20.0, 22.5, 25.0, 27.5, 
@@ -1241,14 +1242,14 @@ class TerrierModule {
         40.0, 42.5, 45.0, 47.5, 
         50.0, 52.5
         ], [
-            0x00000000,
-            0xFFF4EEE7, 0xFFFAE5DD, 0xFFFFDDD1, 0xFFFFCEBF, 
+            0x00F4EEE7, 0x00F4EEE7
+            0x00F4EEE7, 0xFFFAE5DD, 0xFFFFDDD1, 0xFFFFCEBF, 
             0xFFFFC0AF, 0xFFFFB19E, 0xFFFFA38D, 0xFFFF917C, 
             0xFFFF826F, 0xFFFF7162, 0xFFFF6053, 0xFFFF534D, 
             0xFFF9403F, 0xFFF72935, 0xFFEA1B31, 0xFFDB0025, 
             0xFFDA0026, 0xFFBC0022, 0xFFBC0221, 0xFF930625,
             0xFF7B0011, 0xFF780211
-        ], [false,
+        ], [false, false,
             true, true, true, true,
             true, true, true, true,
             true, true, true, true,
@@ -1971,7 +1972,7 @@ class TerrierModule {
 
         switch (variable.dataType.toLowerCase()) {
             case "reflectivity":
-                return Terrier.REFLECTIVITY_HRRR_COMPATIBLE;
+                return Terrier.PRECIP_RAIN_COLORS;
             case "temperature":
                 return Terrier.TEMP_COLORS_NOT_GREY;
             case "wind_uv":

@@ -3,6 +3,14 @@ import React from 'react'
 // Live wind-trail controls. Numeric defaults come from TrrWindTrails.defaults().
 export const WIND_TRAIL_PARAMS = [
     {
+        name: 'trailCount', min: 1, max: 8192, step: 1,
+        title: 'Number of wind trails'
+    },
+    {
+        name: 'trailLifetime', min: 0.5, max: 60, step: 0.5,
+        title: 'Longest a trail stays up, in seconds. New trails vary down to a fifth of this'
+    },
+    {
         name: 'texRate', min: 0, max: 2, step: 0.01,
         title: 'Texture cycles per second before the speed term'
     },
@@ -27,7 +35,7 @@ export const WIND_TRAIL_PARAMS = [
         title: 'Velocity exponent for trail spacing. 0 keeps a constant advance'
     },
     {
-        name: 'minVelocity', min: 0, max: 40, step: 0.1,
+        name: 'minVelocity', min: 0, max: 5, step: 0.01,
         title: 'Wind slower than this, in m/s, keeps the previous direction'
     },
     {

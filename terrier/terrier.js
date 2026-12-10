@@ -70,7 +70,7 @@ function preRunWithoutBlockingSourceMap() {
  * for you with the startLayer() call.  But once you have a TerrierLayer,
  * you can modify it with this object.
  **/
-const WIND_TRAIL_FIELDS = ['texRate', 'texVelRate', 'texVelExp', 'trailWidth', 'trailAdvance', 'trailVelExp', 'minVelocity', 'maxVelocity']
+const WIND_TRAIL_FIELDS = ['trailCount', 'trailLifetime', 'texRate', 'texVelRate', 'texVelExp', 'trailWidth', 'trailAdvance', 'trailVelExp', 'minVelocity', 'maxVelocity']
 
 function applyWindTrailFields(target, values) {
     if (!target || !values) {
@@ -659,7 +659,7 @@ class TerrierLayer {
     /**
      * Update one live wind-trail parameter. Stored values are copied onto the
      * trail object at startup. Later changes go straight to the wind controller.
-     * @param {string} name texRate, texVelRate, texVelExp, trailWidth, trailAdvance, trailVelExp, minVelocity, or maxVelocity
+     * @param {string} name trailCount, trailLifetime, texRate, texVelRate, texVelExp, trailWidth, trailAdvance, trailVelExp, minVelocity, or maxVelocity
      * @param {number} value
      */
     setTrailParam(name, value) {
@@ -879,6 +879,8 @@ class TerrierOverlay {
      * 'trailVelExp', velocity exponent for trail spacing. 0 keeps a constant advance.
      * 'minVelocity', wind slower than this, in m/s, keeps the previous direction.
      * 'maxVelocity', wind speed in m/s that maps to the top of the velocity scale.
+     * 'trailCount', how many wind trails to keep. Changing it resizes the live set.
+     * 'trailLifetime', longest a trail stays up, in seconds. New trails vary down to a fifth of this.
      * Omitted numeric values use TrrWindTrails.defaults().
      * 'frameInfo' is an optional bool that will write the current frames being displayed to the console
      * 
@@ -1953,7 +1955,7 @@ class TerrierModule {
     /**
      * Default numeric TrrWindTrails parameters from the native module.
      * The values live on TrrWindTrails and are not copied here.
-     * @returns {Object|null} trailWidth, trailAdvance, trailVelExp, minVelocity, maxVelocity, texRate, texVelRate, texVelExp
+     * @returns {Object|null} trailCount, trailLifetime, trailWidth, trailAdvance, trailVelExp, minVelocity, maxVelocity, texRate, texVelRate, texVelExp
      */
     windTrailDefaults() {
         const Type = globalThis.Module && globalThis.Module.TrrWindTrails

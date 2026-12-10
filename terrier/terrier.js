@@ -109,6 +109,23 @@ class TerrierLayer {
         this.setup(params)
     }
 
+    /**
+     * Draws an arrow into a canvas and returns a PNG data URL.
+     * Used as the default wind-arrow texture.
+     */
+    drawArrowIntoCanvas() {
+        var canvas = document.createElement('canvas');
+        canvas.width = 190;
+        canvas.height = 235;
+        let ctx = canvas.getContext('2d');
+        var path = new Path2D('m0 80 79-80 81 80-14.1 14.1-55.9-55.8v181.7h-20v-181.7l-55.8 55.8z');
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 20.0;
+        ctx.translate(15.0, -10.0);
+        ctx.stroke(path);
+        return canvas.toDataURL("image/png");
+    }
+
     // Internal param parsing.  Don't call this.
     setup(params) {
         if (params === undefined) {
@@ -142,6 +159,9 @@ class TerrierLayer {
         }
         if ('trails' in params) {
             this.trails = params['trails']
+        }
+        if ('arrows' in params) {
+            this.arrows = params['arrows']
         }
         if ('loadCallback' in params) {
             this.loadCallback = params['loadCallback']
@@ -326,6 +346,44 @@ class TerrierLayer {
                             windControl.controller.setWindTrails(windTrails)
                         }
                         windTrails.delete();
+                    }, 0)
+                } else if (this.arrows !== null && this.arrows !== undefined) {
+                    // Optional PNG. When omitted, a generated arrow is used.
+                    var imageUrl
+                    if ('image' in this.arrows && this.arrows['image'])
+                        imageUrl = this.arrows['image']
+                    else
+                        imageUrl = this.drawArrowIntoCanvas()
+                    var cutoff = 2.57
+                    if ('cutoff' in this.arrows && this.arrows['cutoff'] != null)
+                        cutoff = this.arrows['cutoff']
+                    var speed = [2.57, 40.0]
+                    if ('speed' in this.arrows && this.arrows['speed'])
+                        speed = this.arrows['speed']
+                    var minSize = [5, 10]
+                    var maxSize = [20, 40]
+                    if ('size' in this.arrows && this.arrows['size']) {
+                        minSize = this.arrows.size[0]
+                        maxSize = this.arrows.size[1]
+                    }
+                    var layout = [100, 100]
+                    if ('layout' in this.arrows && this.arrows['layout'])
+                        layout = this.arrows['layout']
+                    var colors = [0xFF000000, 0xFF000000]
+                    if ('colors' in this.arrows && this.arrows['colors'])
+                        colors = this.arrows['colors']
+                    let windArrows = new globalThis.Module.TrrWindArrows(cutoff,
+                                                            speed[0], speed[1],
+                                                            minSize[0], minSize[1], maxSize[0], maxSize[1],
+                                                            layout[0], layout[1],
+                                                            colors[0], colors[1],
+                                                            imageUrl)
+                    setTimeout(() => {
+                        let windControl = findControllerState("winduv")
+                        if (windControl && windControl.controller) {
+                            windControl.controller.setWindArrows(windArrows)
+                        }
+                        windArrows.delete();
                     }, 0)
                 }
 
@@ -892,6 +950,16 @@ class TerrierOverlay {
      * 'current' just sets the current time where 'first' or 'last' will snap to the appropriate
      * frame time.  You would use 'last' for radar, for example to show the most recent radar.
      * 
+     * 'arrows' enables screen-space wind arrows. It is ignored when 'trails' is also set.
+     * It can contain:
+     * 'cutoff', speed in m/s below which no arrow is shown. Default 2.57.
+     * 'speed', a [min, max] pair in m/s used to scale arrow size and color. Default [2.57, 40].
+     * 'size', [[minX, minY], [maxX, maxY]] pixel sizes. Default [[5, 10], [20, 40]].
+     * 'layout', a [x, y] grid spacing in pixels. Default [100, 100].
+     * 'colors', a [min, max] pair of 0xAARRGGBB values. Default black for both.
+     * 'image', an optional PNG URL. When omitted, a generated arrow is used.
+     * Omit both 'arrows' and 'trails' to show the wind raster alone.
+     *
      * 'trails' enables animated wind trails. It can contain:
      * 'image', an optional PNG URL for the trail. When omitted, a generated texture is used.
      * 'speed', how fast the trail pattern moves, as a multiple of the default. 2 is twice as fast.

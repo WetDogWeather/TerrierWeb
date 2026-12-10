@@ -3,12 +3,13 @@ import './dropdown.css'
 //
 // Renders <DropdownContent> inside <Dropdown> if this button is pressed.
 //
-function DropdownButton({icon,layerName,isActive,setActive}) {
+function DropdownButton({icon,layerName,isActive,setActive,title}) {
+    const label = title || layerName
     return (
         <>
             <li key={'dropdown-button-li-'+layerName}>
-                <a href='#' key={'dropdown-button-a-'+layerName} draggable='false' onClick={() => setActive()}> 
-                <img key={'dropdown-button-img-'+layerName} draggable='false' 
+                <a href='#' key={'dropdown-button-a-'+layerName} draggable='false' title={label} onClick={() => setActive()}> 
+                <img key={'dropdown-button-img-'+layerName} draggable='false' alt={label} title={label}
                         className={`dropdown-button ${(isActive) ? 'dropdown-button-active' : ''}`} src={icon} /></a>
             </li>
         </>

@@ -582,8 +582,8 @@ function App() {
       let snap = snapForVariable(sources[0])
       switch (variable.dataType) {
       case 'wind_uv':
-        newLayer = new Layer(terrierOvl, 
-            {'displayName': variable.name,
+        newLayers.push(new Layer(terrierOvl,
+            {'displayName': variable.name + ' trails',
             'layerName': variable.name,
             'icon': icon,
             'sources': sources,
@@ -596,7 +596,22 @@ function App() {
             'trails': {},
             'timeRange': timeRange,
             'interpMode': interp
-            })                        
+            }))
+        newLayers.push(new Layer(terrierOvl,
+            {'displayName': variable.name + ' arrows',
+            'layerName': variable.name + ' arrows',
+            'icon': icon,
+            'sources': sources,
+            'levels': levels,
+            'units': variable.units,
+            'enumValues': [],
+            'frameInfo': outputSlices,
+            'colorsGrey': Terrier.WIND_COLORS_GREY,
+            'colors': colorMap,
+            'arrows': {},
+            'timeRange': timeRange,
+            'interpMode': interp
+            }))
       break;
       case 'reflectivity':
         if (radarOnly) {

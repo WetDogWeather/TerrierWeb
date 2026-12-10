@@ -203,6 +203,7 @@ export default class Layer {
         this.timeRange = this._teaseOutParam(params,'timeRange',null)
         this.startFrame = this._teaseOutParam(params,'startFrame','current')
         this.trails = this._teaseOutParam(params,'trails',null)
+        this.arrows = this._teaseOutParam(params,'arrows',null)
         this.rasterColorMapId = this.trails ? DEFAULT_RASTER_COLOR_MAP : ''
         this.trailColorMapId = DEFAULT_TRAIL_COLOR_MAP
         if (this.trails) {
@@ -250,6 +251,9 @@ export default class Layer {
                 }
                 if (this.trails) {
                     params['trails'] = this.trails
+                }
+                if (this.arrows) {
+                    params['arrows'] = this.arrows
                 }
                 params['frameInfo'] = this.frameInfo
                 const activeMap = this.getColorMap()

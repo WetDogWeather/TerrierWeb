@@ -44,6 +44,7 @@ function Dropdown({layers,
         dropdown.push(
             <DropdownButton key={'button-' + layerId + '-' + layer.layerName}
                             icon={layer.getIcon()}
+                            title={layer.getDisplayName()}
                             layerName={layer.layerName} isActive={settingsMode == 0 && layerId == curLayer} setActive={() => {
                                 setCurLayer(layerId)
                                 setSettingsMode(0) }}>

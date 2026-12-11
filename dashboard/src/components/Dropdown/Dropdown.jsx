@@ -19,53 +19,54 @@ function Dropdown({layers,
                     curLayer, setCurLayer, 
                     level, setLevel,
                     legendVisible, setLegendVisible,
+                    outputSlices, setOutputSlices,
                     snapFrame, setSnapFrame,
                     animSpeed, setAnimSpeed, 
                     displayAllLayers, setDisplayAllLayers,
                     source, sources, setSource,
                     region, regions, setRegion,
-                    stackName, setStackName,
+                    stackName, stackAuth, setStackNameAuth,
                     units, setUnits,
                     baseMapName, basemaps, setBaseMapName}) {
     const [settingsMode,setSettingsMode] = useState(0)
     const numLayers = layers.length
 
-    // Generating dropdown menu based on layers
-    var dropdown
+    if (curLayer < 0) {
+        return
+    }
+
+    // Generating dropdown menu based on layers.
+    // Keys belong on these array elements. A key inside a <> fragment is not seen by the list.
+    var dropdown = []
     for (var i = 0; i < layers.length; i++) {
         const layerId = i; // Constant so that the onClick events don't read the final value of i.
         const layer = layers[layerId]
-        let content = (
-            <>
-                <DropdownButton icon={layer.getIcon()} key={'button-'+layer.layerName} 
-                                layerName={layer.layerName} isActive={settingsMode == 0 && layerId == curLayer} setActive={() => {
-                                    setCurLayer(layerId)
-                                    setSettingsMode(0) }}>
-                </DropdownButton>
-            </>
+        dropdown.push(
+            <DropdownButton key={'button-' + layerId + '-' + layer.layerName}
+                            icon={layer.getIcon()}
+                            title={layer.getDisplayName()}
+                            layerName={layer.layerName} isActive={settingsMode == 0 && layerId == curLayer} setActive={() => {
+                                setCurLayer(layerId)
+                                setSettingsMode(0) }}>
+            </DropdownButton>
         )
-        dropdown = [dropdown, content]
     }
 
     // One for the settings
-    let settingsButton = (
-        <>
-            <DropdownButton icon={settingsIcon} key={'button-settings'} 
-                            layerName='settings' isActive={settingsMode == 1} setActive={() => setSettingsMode(1)}>
-            </DropdownButton>
-        </>
+    dropdown.push(
+        <DropdownButton key='button-settings'
+                        icon={settingsIcon}
+                        layerName='settings' isActive={settingsMode == 1} setActive={() => setSettingsMode(1)}>
+        </DropdownButton>
     )
-    dropdown = [dropdown, settingsButton]
 
     // And one for the attribution
-    let attrButton = (
-        <>
-            <DropdownButton icon={attributionIcon} key={'button-attribution'} 
-                            layerName='attribution' isActive={settingsMode == 2} setActive={() => setSettingsMode(2)}>
-            </DropdownButton>
-        </>
+    dropdown.push(
+        <DropdownButton key='attribution'
+                        icon={attributionIcon}
+                        layerName='attribution' isActive={settingsMode == 2} setActive={() => setSettingsMode(2)}>
+        </DropdownButton>
     )
-    dropdown = [dropdown, attrButton]
 
     // Generate the content for settings or attribution if needed
     if (settingsMode == 0) {
@@ -73,52 +74,51 @@ function Dropdown({layers,
         var layerContent
         if (layer.displayName.toLowerCase() == 'temperature') {
             layerContent = (
-                <TemperatureDropdown layer={layer} level={level} setLevel={setLevel} setUnits={setUnits} />
+                <TemperatureDropdown key={'temperature-'+layer.layerName} layer={layer} level={level} setLevel={setLevel} setUnits={setUnits} />
             )
         } else {
             layerContent = (
-                <LayerDropdown layer={layer} level={level} setLevel={setLevel} />
+                <LayerDropdown key={'layer-'+layer.layerName} layer={layer} level={level} setLevel={setLevel} />
             )
         }
 
-        dropdown = [dropdown, layerContent]
+        dropdown = dropdown.concat(layerContent)
     } else if (settingsMode == 1) {
         const settingsContent = (
-            <SettingsDropdown legendVisible={legendVisible} setLegendVisible={setLegendVisible}
+            <SettingsDropdown key={'settings-dropdown'} legendVisible={legendVisible} setLegendVisible={setLegendVisible}
+                              outputSlices={outputSlices} setOutputSlices={setOutputSlices}
                               snapFrame={snapFrame} setSnapFrame={setSnapFrame}
                               animSpeed={animSpeed} setAnimSpeed={setAnimSpeed}
                               displayAllLayers={displayAllLayers} setDisplayAllLayers={setDisplayAllLayers}
                               source={source} sources={sources} setSource={setSource}
                               region={region} regions={regions} setRegion={setRegion}
-                              stackName={stackName} setStackName={setStackName}
+                              stackName={stackName} stackAuth={stackAuth} setStackNameAuth={setStackNameAuth}
                               baseMapName={baseMapName} basemaps={basemaps} setBaseMapName={setBaseMapName}
              />
         )    
-        dropdown = [dropdown, settingsContent]
+        dropdown = dropdown.concat(settingsContent)
     } else if (settingsMode == 2) {
         const attrContent = (
-            <>
-                <div className='dropdown-content' key={'attr-content'}>
-                    <p>Attributions for icons. This is a temporary spot for them. Exact URLs in App.jsx.</p>
-                    <a href="https://www.flaticon.com/free-icons/fullscreen" title="fullscreen icons">Fullscreen icons created by Vectors Market - Flaticon</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icons/weather" title="weather icons">Weather icons created by hirschwolf - Flaticon</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icons/wind" title="wind icons">Wind icons created by Freepik - Flaticon</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icons/radar" title="radar icons">Radar icons created by Freepik - Flaticon</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icons/settings" title="settings icons">Settings icons created by Pixel perfect - Flaticon</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icon-font/menu-burger_3917762">Burger icon (free even without attribution)</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icons/copyright" title="copyright icons">Copyright icons created by Freepik - Flaticon</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icons/pause" title="pause icons">Pause icons created by IYAHICON - Flaticon</a><br /><br />
-                    <a href="https://www.flaticon.com/free-icons/pause" title="pause icons">Pause icons created by Debi Alpa Nugraha - Flaticon</a>
-                </div>
-            </>
+            <div className='dropdown-content' key='attr-content'>
+                <p>Attributions for icons. This is a temporary spot for them. Exact URLs in App.jsx.</p>
+                <a href="https://www.flaticon.com/free-icons/fullscreen" title="fullscreen icons">Fullscreen icons created by Vectors Market - Flaticon</a><br /><br />
+                <a href="https://www.flaticon.com/free-icons/weather" title="weather icons">Weather icons created by hirschwolf - Flaticon</a><br /><br />
+                <a href="https://www.flaticon.com/free-icons/wind" title="wind icons">Wind icons created by Freepik - Flaticon</a><br /><br />
+                <a href="https://www.flaticon.com/free-icons/radar" title="radar icons">Radar icons created by Freepik - Flaticon</a><br /><br />
+                <a href="https://www.flaticon.com/free-icons/settings" title="settings icons">Settings icons created by Pixel perfect - Flaticon</a><br /><br />
+                <a href="https://www.flaticon.com/free-icon-font/menu-burger_3917762">Burger icon (free even without attribution)</a><br /><br />
+                <a href="https://www.flaticon.com/free-icons/copyright" title="copyright icons">Copyright icons created by Freepik - Flaticon</a><br /><br />
+                <a href="https://www.flaticon.com/free-icons/pause" title="pause icons">Pause icons created by IYAHICON - Flaticon</a><br /><br />
+                <a href="https://www.flaticon.com/free-icons/pause" title="pause icons">Pause icons created by Debi Alpa Nugraha - Flaticon</a>
+            </div>
         )
-        dropdown = [dropdown, attrContent]
+        dropdown = dropdown.concat(attrContent)
     }
 
     return (
         <>
-            <nav className='dropdown' key='dropdown'>
-                <ul className='dropdown-nav' key='dropdown-nav'>
+            <nav className='dropdown' key='dropdown-nav'>
+                <ul className='dropdown-nav' key='dropdown-ul'>
                     {dropdown}
                 </ul>
             </nav>

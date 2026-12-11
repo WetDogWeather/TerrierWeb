@@ -4,19 +4,19 @@ import Terrier from '@wetdogweather/terrier'
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './map.css';
 
-export default function Map({stackName,readyFunc,fullScreen,mapName,onClick}) {
+export default function Map({stackName,stackAuth,readyFunc,fullScreen,mapName,onClick}) {
   const mapContainer = useRef(null);
   const [map,setMap] = useState(null);
   const [lng] = useState(-100);
   const [lat] = useState(35.6844);
   const [zoom] = useState(3);
-  const [API_KEY] = useState('cc323035-fcde-415b-b043-f7ada67d4723');
+  const [API_KEY] = useState('PROVIDE_AUTH_TOKEN');
   const [navControl,setNavControl] = useState(null)
 
   // Called when the stackName changes
   useEffect(() => {
     if (stackName == Terrier.stackName) { return  }
-    Terrier.changeStack(stackName, null, (ovl) => {
+    Terrier.changeStack(stackName, stackAuth, (ovl) => {
         readyFunc(ovl)
     }, () => {
         console.log("Unable to use stack named: " + stackName)
@@ -53,8 +53,8 @@ export default function Map({stackName,readyFunc,fullScreen,mapName,onClick}) {
       }
       
       // Tell Terrier to hook itself into MapLibre
-      let apiKey = "5f399f64-af7a-4902-a147-db4da405017c"
-      Terrier.startMapLibre(stackName, apiKey, newMap, (ovl) => {
+      let apiKey = "PROVIDE_AUTH_TOKEN"
+      Terrier.startMapLibre(stackName, stackAuth, newMap, (ovl) => {
           readyFunc(ovl)
 
           // Tell us what's in the stack

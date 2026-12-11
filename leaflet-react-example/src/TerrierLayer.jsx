@@ -41,15 +41,15 @@ function TerrierLayer() {
       var importFactor = 4.0
 
       // Show data for the last four hours. Appropriate to the radar data.
-      // let cadence = [-4*60*60,0,64]
+      let cadence = [-4*60*60,0,64]
 
       // Restrict to continental US or global, for GFS
-      // let region = ['conus', 'global']
+      let region = ['conus', 'global']
 
       // Composite (MCR) reflectivity from MRMS for all regions
       // let sources = Terrier.sourcesForVariable({source: 'mrms', product: 'mcr', region: region, variable: 'reflectivity'})
-      let alaskaBounds = [-149.893611, 61.216667, -140, 63]
-      let sources = Terrier.sourcesForVariable({source: 'mrms', product: 'mcr', bounds: alaskaBounds, variable: 'reflectivity'})
+      // let alaskaBounds = [-149.893611, 61.216667, -140, 63]
+      // let sources = Terrier.sourcesForVariable({source: 'mrms', product: 'mcr', bounds: alaskaBounds, variable: 'reflectivity'})
 
       // Most of these show nothing most of the time, but precipitation_type and precipitation_rate are visible
       let radarSource = ["mrms"]
@@ -66,10 +66,10 @@ function TerrierLayer() {
       // let sources = Terrier.sourcesForVariable({variable: 'radar', dataType: "visual"})
 
       // For the rest of these sources, let's look at yesterday through tomorrow
-      let cadence = [-1*60*60*24,1*60*60*24,64]
+      // let cadence = [-1*60*60*24,1*60*60*24,64]
 
       // Standard sources for north america
-      let normalSources = ['rtma', 'gfs', 'hrrr']
+      // let normalSources = ['meandair','cuwx']
 
       // All the temperature available from all sources at 2m (default)
       // let sources = Terrier.sourcesForVariable({source: normalSources, region: region, variable: 'temperature'})
@@ -80,6 +80,10 @@ function TerrierLayer() {
       // 80m winds for every source and region
       // let sources = Terrier.sourcesForVariable({source: normalSources, region: region, variable: 'wind_uv', level: '80m'})
       // let sources = Terrier.sourcesForVariable({source: normalSources,region: region, variable: 'wind_speed_gust'})
+
+      // let sources = Terrier.sourcesForVariable({source: normalSources, variable: 'wind_speed_gust'})
+
+      let sources = Terrier.sourcesForVariable({source: normalSources, variable: 'cloud_ceiling'})
 
       if (sources.length == 0) {
         console.log("Failed to find any sources for variable")
@@ -122,7 +126,7 @@ function TerrierLayer() {
 
     // Tell Terrier to hook itself into the canvas and start loading itself
     // This calls the Leaflet variant
-    Terrier.startLeaflet('dev',"5f399f64-af7a-4902-a147-db4da405017c",canvasLayer, (ovl) => {
+    Terrier.startLeaflet('dev',"APIKEY",canvasLayer, (ovl) => {
       startupFunc(ovl)
     })
 

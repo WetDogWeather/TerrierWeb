@@ -100,54 +100,144 @@ function snapForVariable(variable) {
 
 // Come up with a good time range for a variable
 // This is mostly obvious except for a few weird cases
-function  timeRangeForVariable(variable) {
+function  timeRangeForVariable(variable, numSlices) {
+  // Let us override the number of slices to "a lot"
+  let resNumSlices = (defSlices,numSlices) => {
+    if (numSlices == -1) {
+      return defSlices
+    }
+    return numSlices
+  }
+
+  // Hack for a data source we know has a lot of slices
+  if (variable.source == 'cuwx') {
+    return [-1*24*60*60,1*24*60*60,resNumSlices(200,numSlices)] 
+  }
+
+  // Preferred way to show of meandair data
+  // The high res version has a lot of slices
+  if (variable.source == 'meandair') {
+    return [-1*24*60*60,1*24*60*60,resNumSlices(200,numSlices)] 
+  }
+
+  // Opera radar doesn't have an advected version at the moment
+  if (variable.source == 'opera_radar') {
+    return [-4*60*60,0,resNumSlices(200,numSlices)] 
+  }
+
   if (variable.source == 'flashwx') {
     switch (variable.name) {
         case "lightning_probability":
-          return [-1*3600,1*3600,48]
+          return [-1*3600,1*3600,resNumSlices(48,numSlices)]
         case "lightning_probability_extended":
-          return [0,24*3600,48]
+          return [0,24*3600,resNumSlices(48,numSlices)]
         case "lightning_firststrike":
         case "lightning_allclear":
-          return [-4*3600,0,48]
+          return [-4*3600,0,resNumSlices(48,numSlices)]
         case "golf_playability_index":
-          return [-12*3600,48*3600,96]
+          return [-12*3600,48*3600,resNumSlices(96,numSlices)]
     }
   }
   if (variable.source == 'airnow') {
     switch (variable.name) {
         case "forecasted_air_quality_index":
-          return [-14*24*3600,1*24*3600,32];
+          return [-14*24*3600,1*24*3600,resNumSlices(32,numSlices)];
     }
-}
-switch (variable.dataType) {
+  }
+  switch (variable.dataType) {
     case "temperature":
     case "wind_uv":
     case "velocity":
     case "visibility":
     case "cloudceiling":
-      return [-1*24*60*60,1*24*60*60,32]
+      return [-1*24*60*60,1*24*60*60,resNumSlices(32,numSlices)]
     case "visual":
-      return [-2*60*60,1*2*60*60,32]
+      return [-2*60*60,1*2*60*60,resNumSlices(32,numSlices)]
   }
   switch (variable.temporalType) {
     // Just observed data
     case "observed":
-      return [-4*60*60,0,64]
+      return [-4*60*60,0,resNumSlices(64,numSlices)]
     // Forecast and both we'll do the same
     case "forecast":
     case "both":
-      return [-1*24*60*60,1*24*60*60,32]
+      return [-1*24*60*60,1*24*60*60,resNumSlices(32,numSlices)]
   }
 
-  return [-1*24*60*60,1*24*60*60,32]
+  return [-1*24*60*60,1*24*60*60,resNumSlices(32,numSlices)]
+}
+
+// Sort an array 
+function unitSort(a,b) {
+  return parseInt(a.replace(/[^0-9]/g, '')) - parseInt(b.replace(/[^0-9]/g, ''))
+}
+
+// Have to change the sources to load the proper level.
+// Null to keep each source's own level. Actually assigning
+// null would break the overlay.
+function setLevelOnLayer(layer, newLevel) {
+  if (newLevel) {
+    layer.level = newLevel
+    layer.sources.forEach((source) => {
+      source.level = newLevel
+    })
+  }
+}
+
+// Remembered across reloads. The overlay is stored by name because
+// its index changes when the layer list is rebuilt.
+const DASHBOARD_PREFS = {
+  layerName: 'dashboard.layerName',
+  baseMapName: 'dashboard.baseMapName',
+  legendVisible: 'dashboard.legendVisible',
+}
+
+const BASEMAP_NAMES = [
+  "alidade_smooth",
+  "alidade_smooth_dark",
+  "alidade_satellite",
+  "outdoors",
+  "stamen_toner",
+  "stamen_terrain",
+  "osm_bright",
+]
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key)
+  } catch (e) {
+    return null
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch (e) {
+    // Private mode or a full quota can reject writes. The UI still works.
+  }
+}
+
+function readLegendVisible() {
+  const saved = readStorage(DASHBOARD_PREFS.legendVisible)
+  if (saved === 'false') return false
+  if (saved === 'true') return true
+  return true
+}
+
+function readBaseMapName() {
+  const saved = readStorage(DASHBOARD_PREFS.baseMapName)
+  if (saved && BASEMAP_NAMES.includes(saved)) return saved
+  return 'alidade_smooth'
 }
 
 function App() {
   const [controlsVisible, setControlsVisible] = useState(true)
-  const [legendVisible, setLegendVisible] = useState(true)
+  const [legendVisible, setLegendVisible] = useState(readLegendVisible)
   const [legendValue, setLegendValue] = useState(null)
+  const [legendRevision, setLegendRevision] = useState(0)
   const [snapFrame, setSnapFrame] = useState(false)
+  const [outputSlices, setOutputSlices] = useState(false)
   const [curLayer, setCurLayer] = useState(-1)
   const [layers, setLayers] = useState([])
   const [level, setLevel] = useState(null)
@@ -164,8 +254,10 @@ function App() {
   const [displayedTime, setDisplayedTime] = useState(Number.NEGATIVE_INFINITY)
   const [terrierOvl, setTerrierOvl] = useState(null)
   const [units, _setUnits] = useState('')
+  const [enumValues, setEnumValues] = useState([])
   const [stackName, setStackName] = useState('dev')
-  const [baseMapName, setBaseMapName] = useState('alidade_smooth')
+  const [stackAuth, setStackAuth] = useState('PROVIDE_AUTH_TOKEN')
+  const [baseMapName, setBaseMapName] = useState(readBaseMapName)
 
   function setRegion(newRegion) {
     _setRegion(newRegion)
@@ -175,24 +267,46 @@ function App() {
     _setSource(newSource)
   }
 
+  function setStackNameAuth(newStackName,newStackAuth) {
+    setStackName(newStackName)
+    setStackAuth(newStackAuth)
+  }
+
+  useEffect(() => {
+    writeStorage(DASHBOARD_PREFS.legendVisible, legendVisible ? 'true' : 'false')
+  }, [legendVisible])
+
+  useEffect(() => {
+    writeStorage(DASHBOARD_PREFS.baseMapName, baseMapName)
+  }, [baseMapName])
+
+  // User overlay picks are persisted by name. Programmatic resets
+  // (stack changes, layer rebuilds) go through setCurLayer directly.
+  function selectLayer(layerId) {
+    setCurLayer(layerId)
+    if (layerId >= 0 && layerId < layers.length && layers[layerId].layerName) {
+      writeStorage(DASHBOARD_PREFS.layerName, layers[layerId].layerName)
+    }
+  }
+
   // React to stackName changes
   useEffect(() => {
     // Turn off our layers
     setLayers([])
     setCurLayer(-1)
 
-    Terrier.changeStack(stackName, "placeholderkey", (ovl) => {
+    Terrier.changeStack(stackName, stackAuth, (ovl) => {
       terrierReady(ovl)
     }, () => {
       console.log("Stack name was invalid.  Terrier won't work.")
     })
-  }, [stackName])
+  }, [stackName,stackAuth])
 
 
   // Turn on the layer when someone messes with curLayer
   useEffect(() => {
     // Turn everything off
-    for (var layerId=0;layerId<layers.length;layerId++) {
+    for (let layerId=0;layerId<layers.length;layerId++) {
       if (layerId != curLayer) {
         layers[layerId].enable(false)
       }
@@ -203,7 +317,12 @@ function App() {
     // Then turn ours on
     if (curLayer >= 0 && curLayer < layers.length) {
       const layer = layers[curLayer]
+      // Apply a chosen level before the layer is built. Sources keep
+      // their own levels until the user actually picks one.
+      setLevelOnLayer(layer, layer.level)
       layer.enable(true)
+
+      terrierOvl.setNearestFrame(snapFrame)
 
       // Update the time range
       let timeRange = layer.layer.ovl.getTimeRange()
@@ -222,20 +341,29 @@ function App() {
 
       // And update the units of whatever is being displayed
       _setUnits(layer.units)
-      setLevel(null)
+      setEnumValues(layer.enumValues)
     } else {
       // Reset to empty
       setCurTime(now)
       setTimeRange([0.0,0.0])
       _setUnits('')
-      setLevel(null)
+      setEnumValues([])
     }
   },[curLayer, layers])
 
   // React to level changes
   useEffect(() => {
+    if (!level) {
+      return
+    }
     if (curLayer >= 0 && curLayer < layers.length) {
-      layers[curLayer].setLevel(level)
+      const layer = layers[curLayer]
+      // Force a reload of the layer
+      setLevelOnLayer(layer,level)
+      layer.enable(false)
+      setTimeout(() => {
+        layer.enable(true)
+      }, 1);
     }
   },[level])
 
@@ -284,8 +412,6 @@ function App() {
       };
   }, [terrierOvl,isPlaying,curTime]);
 
-  const map = createRef();
-
   function hidePage() {
     setControlsVisible(false)
     alert('Press any key to exit fullscreen')
@@ -316,10 +442,10 @@ function App() {
     })
     
     // We can have a simple list of variables or absolutely everything
-    var variables = Terrier.variablesForStack()
+    let variables = Terrier.variablesForStack()
     if (!displayAllLayers) {
       const toInclude = ["temperature", "wind_uv", "wind_speed_gust", "reflectivity", "visibility", "cloud_ceiling", "visual radar"]
-      var newVariables = {}
+      let newVariables = {}
       for (const [name, variable] of Object.entries(variables)) {
         toInclude.forEach((match) => {
           if (name.includes(match)) {
@@ -332,18 +458,18 @@ function App() {
 
     // Fake color map used for debugging
     function getRandomColor() {
-      var letters = '0123456789ABCDEF';
-      var color = '0xFF';
-      for (var i = 0; i < 6; i++) {
+      let letters = '0123456789ABCDEF';
+      let color = '0xFF';
+      for (let i = 0; i < 6; i++) {
         color += letters[Math.floor(Math.random() * 16)];
       }
       return color;
     }
 
     function fakeColorMap() {
-      var reflVal = []
-      var colors = []
-      var cmDisp = []
+      let reflVal = []
+      let colors = []
+      let cmDisp = []
       for (let ii = 0; ii < 64; ii++) {
         reflVal.push(0.0 + ii)
         colors.push(getRandomColor())
@@ -352,21 +478,22 @@ function App() {
         return Terrier.createColorMap(reflVal, colors, cmDisp);
     }
 
-    var newLayers = []
+    let newLayers = []
     for (let varName in variables) {
       let variable = variables[varName]
-      var newLayer = null
-      var sources = null
+      let newLayer = null
+      let sources = null
       // We can filter by region or source, optionally
-      var searchParams = {variable: variable.name}
+      let searchParams = {variable: variable.name}
       // Filter to only a familiar set of sources that work well together
-      var radarOnly = true
+      let radarOnly = false
       if (!displayAllLayers) {
+        radarOnly = true
         if (variable.dataType != 'visual') {
           if (varName == 'reflectivity') {
             // Note: We can set radarOnly here to just see radar data
             if (radarOnly) {
-              var radarRegion = region
+              let radarRegion = region
               if (region == "All") {
                 radarRegion = "conus"
               }
@@ -418,8 +545,9 @@ function App() {
       }
 
       // For reflectivity we have the option of adding a temperature source for precip type
-      var temperatureSources = null
-      if (varName.includes('reflectivity')) {
+      let temperatureSources = null
+      // Just use this trick for the default view
+      if (varName.includes('reflectivity') && source == 'All') {
         temperatureSources = Terrier.sourcesForVariable(
           {"source": ["gfs","hrrr"],
             "level": "2m",
@@ -432,39 +560,62 @@ function App() {
         continue
       }
       let colorMap = Terrier.colorMapForVariable(sources[0])
-      let snowColorMap = Terrier.SNOW_COLORS_NOT_GREY
+      let enumValues = Terrier.enumValuesForVariable(sources[0])
+      let snowColorMap = Terrier.PRECIP_SNOW_COLORS
       let icon = iconForVariable(sources[0])
-      let timeRange = timeRangeForVariable(sources[0])
-      let levels = Terrier.variableLevelsForStack(sources[0].name)
+      let timeRange = timeRangeForVariable(sources[0],-1)
+      // Come up with the intersection set of levels
+      let levelSet = null
+      sources.forEach ( (source) => {
+        if (source.levels) {
+          if (levelSet) {
+            levelSet = levelSet.intersection(new Set(source.levels))
+          } else {
+            levelSet = new Set(source.levels)
+          }
+        }
+      }
+      )
+      let levels = Array.from(levelSet)
+      levels.sort(unitSort)
       let interp = interpForVariable(sources[0])
       let snap = snapForVariable(sources[0])
       switch (variable.dataType) {
       case 'wind_uv':
-        newLayer = new Layer(terrierOvl, 
-            {'displayName': variable.name,
+        newLayers.push(new Layer(terrierOvl,
+            {'displayName': variable.name + ' trails',
             'layerName': variable.name,
             'icon': icon,
             'sources': sources,
             'levels': levels,
             'units': variable.units,
-            'colorsGrey': colorMap,
+            'enumValues': [],
+            'frameInfo': outputSlices,
+            'colorsGrey': Terrier.WIND_COLORS_GREY,
             'colors': colorMap,
-            'arrows': {
-              'cutoff': 1.0,
-              'speed': [2.57, 40.0],
-              'size': [[10,20],[40,80]],
-              'layout': [80,80],
-              'colors': [0xAA000000,0xFF000000],
-            },
+            'trails': {},
             'timeRange': timeRange,
             'interpMode': interp
-            })                        
+            }))
+        newLayers.push(new Layer(terrierOvl,
+            {'displayName': variable.name + ' arrows',
+            'layerName': variable.name + ' arrows',
+            'icon': icon,
+            'sources': sources,
+            'levels': levels,
+            'units': variable.units,
+            'enumValues': [],
+            'frameInfo': outputSlices,
+            'colorsGrey': Terrier.WIND_COLORS_GREY,
+            'colors': colorMap,
+            'arrows': {},
+            'timeRange': timeRange,
+            'interpMode': interp
+            }))
       break;
       case 'reflectivity':
         if (radarOnly) {
           timeRange = [-2*60*60,1*60*60,64]
-        } else {
-          timeRange = [-4*60*60,4*60*60,64]
         }
         newLayer = new Layer(terrierOvl, 
           {'displayName': variable.name,
@@ -475,6 +626,8 @@ function App() {
           'temperatureSources': temperatureSources,
           'levels': levels,
           'units': 'dBz',
+          'enumValues': [],
+          'frameInfo': outputSlices,
           'colorsGrey': colorMap,
           'colors': colorMap,
           'snowColors': snowColorMap,
@@ -518,9 +671,11 @@ function App() {
             'sources': sources,
             'levels': levels,
             'units': variable.units,
+            'enumValues': [],
             'colorsGrey': colorMap,
             'colors': colorMap,
             'timeRange': timeRange,
+            'frameInfo': outputSlices,
             'interpMode': interp,
             // The load callback lets us insert some logic when the manifest for a
             //  given data source loads.  You'll see more than one data source, depending
@@ -549,11 +704,13 @@ function App() {
             'sources': sources,
             'levels': levels,
             'units': variable.units,
+            'enumValues': enumValues,
             'colorsGrey': colorMap,
             'colors': colorMap,
             'timeRange': timeRange,
             'interpMode': interp,
-            'snapToFrame': snap
+            'snapToFrame': snap,
+            'frameInfo': outputSlices
             })                        
             break;
       }
@@ -564,10 +721,30 @@ function App() {
 
     setLayers(newLayers)
     if (newLayers.length > 0) {
-      setCurLayer(0)
-      _setUnits(newLayers[0].units)    
+      const savedName = readStorage(DASHBOARD_PREFS.layerName)
+      let nextLayer = savedName
+        ? newLayers.findIndex((layer) => layer.layerName === savedName)
+        : -1
+      // Keep the current index when the saved overlay is not in this list,
+      // so a filtered view does not overwrite the remembered choice.
+      if (nextLayer < 0 && curLayer >= 0 && curLayer < newLayers.length) {
+        nextLayer = curLayer
+      }
+      if (nextLayer < 0) {
+        nextLayer = 0
+      }
+      const layer = newLayers[nextLayer]
+      // Only seed a level when nothing was selected yet. Rebuilding the
+      // list while a layer is active should not jump back to the first level.
+      const selectingFresh = curLayer < 0 || curLayer >= newLayers.length
+      setCurLayer(nextLayer)
+      _setUnits(layer.units)
+      setEnumValues(layer.enumValues)
+      if (selectingFresh && layer.levels && layer.levels.length > 0) {
+        setLevelOnLayer(layer, layer.levels[0])
+      }
     }
-  }, [displayAllLayers, source,sources,region,regions])
+  }, [displayAllLayers,source,sources,region,regions,outputSlices])
 
   // Called by the map component when Terrier has been properly set up
   let terrierReady = (ovl) => {
@@ -586,7 +763,7 @@ function App() {
 
     setSources(["All"].concat(Terrier.sourcesForStack()))
     setRegions(["All"].concat(Terrier.regionsForStack()))
-    setBasemaps(["alidade_smooth","alidade_smooth_dark","alidade_satellite","outdoors","stamen_toner","stamen_terrain","osm_bright"])
+    setBasemaps(BASEMAP_NAMES)
 
     const now = Date.now() / 1000
     setCurTime(now)
@@ -618,6 +795,9 @@ function App() {
 
   // Decide if we can actually display a legend or the media controls
   const canDisplayLegend = legendVisible && curLayer >= 0 && curLayer < layers.length
+  if (canDisplayLegend) {
+    layers[curLayer].onVisualChange = () => setLegendRevision((n) => n + 1)
+  }
   const canDisplayMediaControls = curTime != Number.NEGATIVE_INFINITY && layers.length > 0 && curLayer >= 0 && curLayer < layers.length
 
   return (
@@ -628,15 +808,16 @@ function App() {
               <a href='#' draggable='false' onClick={() => hidePage()}><img draggable='false' src={hideIcon} height='30px' /></a>
               <Burger icon={burgerIcon}>
                 <Dropdown layers={layers} 
-                          curLayer={curLayer} setCurLayer={setCurLayer} 
+                          curLayer={curLayer} setCurLayer={selectLayer} 
                           level={level} setLevel={setLevel}
                           legendVisible={legendVisible} setLegendVisible={setLegendVisible}
+                          outputSlices={outputSlices} setOutputSlices={setOutputSlices}
                           snapFrame={snapFrame} setSnapFrame={setSnapFrame}
                           animSpeed={animSpeed} setAnimSpeed={setAnimSpeed}
                           displayAllLayers={displayAllLayers} setDisplayAllLayers={setDisplayAllLayers}
                           source={source} sources={sources} setSource={setSource}
                           region={region} regions={regions} setRegion={setRegion}
-                          stackName={stackName} setStackName={setStackName}
+                          stackName={stackName} stackAuth={stackAuth} setStackNameAuth={setStackNameAuth}
                           units={units} setUnits={setUnits}
                           baseMapName={baseMapName} basemaps={basemaps} setBaseMapName={setBaseMapName} />
               </Burger>
@@ -650,10 +831,10 @@ function App() {
           </>
         }
         {canDisplayLegend 
-          && <Legend colorMap={layers[curLayer].getColorMap()} units={units} value={legendValue}/>
+          && <Legend key={curLayer + '-' + legendRevision} colorMap={layers[curLayer].getColorMap()} enumValues={enumValues} units={units} value={legendValue} />
         }
-        <Map ref={map} 
-             stackName={stackName} 
+      <Map stackName={stackName} 
+             stackAuth={stackAuth}
              readyFunc={terrierReady} 
              fullScreen={!controlsVisible}
              mapName={baseMapName}

@@ -4,15 +4,17 @@ import './dropdown.css'
 
 // Settings are a separate dropdown
 function SettingsDropdown({legendVisible, setLegendVisible, 
+                            outputSlices, setOutputSlices,
                             snapFrame, setSnapFrame,
                             animSpeed, setAnimSpeed,
                             displayAllLayers, setDisplayAllLayers,
                             source, sources, setSource,
                             region, regions, setRegion,
-                            stackName, setStackName,
+                            stackName, stackAuth, setStackNameAuth,
                             baseMapName, basemaps, setBaseMapName}) 
 {
     const [localStackName,setLocalStackName] = useState(stackName)
+    const [localStackAuth,setLocalStackAuth] = useState(stackAuth)
 
     const updateAnimSpeed = (e) => {
         var newSpeed = e.target.value / 10 // Animation speed range goes from 1-99, but the real values that interact with the code should be 0.1-9.9
@@ -26,9 +28,9 @@ function SettingsDropdown({legendVisible, setLegendVisible,
             <label htmlFor="sources">Source: </label>
 
             <select name="sources-select" key="sources-select" 
-                        selected={source} onChange={(e) => setSource(e.target.value)}>
+                        selected={source} defaultValue={source} onChange={(e) => setSource(e.target.value)}>
                 {sources.map( (thisSource) => {
-                        return (<option selected={source == thisSource ? 'selected' : ''} value={thisSource}>{thisSource} </option>)
+                        return (<option key={thisSource} value={thisSource}>{thisSource} </option>)
                 })}
             </select>   
             </>
@@ -39,9 +41,9 @@ function SettingsDropdown({legendVisible, setLegendVisible,
             <label htmlFor="regions">Region: </label>
 
             <select name="regions-select" key="regions-select" 
-                        selected={region} onChange={(e) => setRegion(e.target.value)}>
-            {regions.map( (region) => {
-                        return (<option value={region}>{region}</option>)
+                        selected={region} defaultValue={region} onChange={(e) => setRegion(e.target.value)}>
+            {regions.map( (thisRegion) => {
+                        return (<option key={thisRegion} value={thisRegion}>{thisRegion}</option>)
             })}
             </select>   
             </>
@@ -52,9 +54,9 @@ function SettingsDropdown({legendVisible, setLegendVisible,
             <label htmlFor="Basemap">Basemap: </label>
 
             <select name="basemap-select" key="basemap-select" 
-                        selected={baseMapName} onChange={(e) => setBaseMapName(e.target.value)}>
-            {basemaps.map( (basemap) => {
-                        return (<option value={basemap}>{basemap}</option>)
+                        selected={baseMapName} defaultValue={baseMapName} onChange={(e) => setBaseMapName(e.target.value)}>
+            {basemaps.map( (thisBasemap) => {
+                        return (<option key={thisBasemap} value={thisBasemap}>{thisBasemap}</option>)
             })}
             </select>   
             </>
@@ -72,6 +74,11 @@ function SettingsDropdown({legendVisible, setLegendVisible,
             </label>
             <br />
 
+            <label>
+                <input type="checkbox" checked={outputSlices} onChange={() => setOutputSlices(!outputSlices)}/>
+            Output Time Slices
+            </label>
+            <br />
             <label>
                 <input type="checkbox" checked={snapFrame} onChange={() => setSnapFrame(!snapFrame)}/>
             Snap to Time Slices
@@ -104,8 +111,12 @@ function SettingsDropdown({legendVisible, setLegendVisible,
                     value={localStackName} 
                     placeholder={stackName}
                     onChange={(e) => {setLocalStackName(e.target.value); return true}} />
-                <button className="stack-name-clear" onClick={() => {setLocalStackName('')}}>Clear</button>
-                <button className="stack-name-save" onClick={() => {setStackName(localStackName)}}>Save</button>
+                <input id='stack-auth'
+                    value={localStackAuth} 
+                    placeholder={''}
+                    onChange={(e) => {setLocalStackAuth(e.target.value); return true}} />
+                <button className="stack-name-clear" onClick={() => {setLocalStackName(''); setLocalStackAuth('')}}>Clear</button>
+                <button className="stack-name-save" onClick={() => {setStackNameAuth(localStackName,localStackAuth)}}>Save</button>
             </div>
             <br /><br />
 

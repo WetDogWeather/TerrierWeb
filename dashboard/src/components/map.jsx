@@ -54,7 +54,7 @@ export default function Map({stackName,stackAuth,readyFunc,fullScreen,mapName,on
       
       // Tell Terrier to hook itself into MapLibre
       let apiKey = "PROVIDE_AUTH_TOKEN"
-      Terrier.startMapLibre(stackName, apiKey, newMap, (ovl) => {
+      Terrier.startMapLibre(stackName, stackAuth, newMap, (ovl) => {
           readyFunc(ovl)
 
           // Tell us what's in the stack

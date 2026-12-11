@@ -238,7 +238,7 @@ function App() {
   // Turn on the layer when someone messes with curLayer
   useEffect(() => {
     // Turn everything off
-    for (var layerId=0;layerId<layers.length;layerId++) {
+    for (let layerId=0;layerId<layers.length;layerId++) {
       if (layerId != curLayer) {
         layers[layerId].enable(false)
       }
@@ -372,10 +372,10 @@ function App() {
     })
     
     // We can have a simple list of variables or absolutely everything
-    var variables = Terrier.variablesForStack()
+    let variables = Terrier.variablesForStack()
     if (!displayAllLayers) {
       const toInclude = ["temperature", "wind_uv", "wind_speed_gust", "reflectivity", "visibility", "cloud_ceiling", "visual radar"]
-      var newVariables = {}
+      let newVariables = {}
       for (const [name, variable] of Object.entries(variables)) {
         toInclude.forEach((match) => {
           if (name.includes(match)) {
@@ -388,18 +388,18 @@ function App() {
 
     // Fake color map used for debugging
     function getRandomColor() {
-      var letters = '0123456789ABCDEF';
-      var color = '0xFF';
-      for (var i = 0; i < 6; i++) {
+      let letters = '0123456789ABCDEF';
+      let color = '0xFF';
+      for (let i = 0; i < 6; i++) {
         color += letters[Math.floor(Math.random() * 16)];
       }
       return color;
     }
 
     function fakeColorMap() {
-      var reflVal = []
-      var colors = []
-      var cmDisp = []
+      let reflVal = []
+      let colors = []
+      let cmDisp = []
       for (let ii = 0; ii < 64; ii++) {
         reflVal.push(0.0 + ii)
         colors.push(getRandomColor())
@@ -408,22 +408,22 @@ function App() {
         return Terrier.createColorMap(reflVal, colors, cmDisp);
     }
 
-    var newLayers = []
+    let newLayers = []
     for (let varName in variables) {
       let variable = variables[varName]
-      var newLayer = null
-      var sources = null
+      let newLayer = null
+      let sources = null
       // We can filter by region or source, optionally
-      var searchParams = {variable: variable.name}
+      let searchParams = {variable: variable.name}
       // Filter to only a familiar set of sources that work well together
-      var radarOnly = false
+      let radarOnly = false
       if (!displayAllLayers) {
         radarOnly = true
         if (variable.dataType != 'visual') {
           if (varName == 'reflectivity') {
             // Note: We can set radarOnly here to just see radar data
             if (radarOnly) {
-              var radarRegion = region
+              let radarRegion = region
               if (region == "All") {
                 radarRegion = "conus"
               }
@@ -475,7 +475,7 @@ function App() {
       }
 
       // For reflectivity we have the option of adding a temperature source for precip type
-      var temperatureSources = null
+      let temperatureSources = null
       // Just use this trick for the default view
       if (varName.includes('reflectivity') && source == 'All') {
         temperatureSources = Terrier.sourcesForVariable(
@@ -491,11 +491,11 @@ function App() {
       }
       let colorMap = Terrier.colorMapForVariable(sources[0])
       let enumValues = Terrier.enumValuesForVariable(sources[0])
-      let snowColorMap = Terrier.SNOW_COLORS_NOT_GREY
+      let snowColorMap = Terrier.PRECIP_SNOW_COLORS
       let icon = iconForVariable(sources[0])
       let timeRange = timeRangeForVariable(sources[0],-1)
       // Come up with the intersection set of levels
-      var levelSet = null
+      let levelSet = null
       sources.forEach ( (source) => {
         if (source.levels) {
           if (levelSet) {
@@ -506,7 +506,7 @@ function App() {
         }
       }
       )
-      var levels = Array.from(levelSet)
+      let levels = Array.from(levelSet)
       levels.sort(unitSort)
       let interp = interpForVariable(sources[0])
       let snap = snapForVariable(sources[0])

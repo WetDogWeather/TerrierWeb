@@ -24,12 +24,69 @@ function TerrierOverlapOneWay(bbA,bbB) {
     bbA[1] <= bbB[1] && bbB[3] <= bbA[3]);
 }
 
+// -gsource-map injects emscripten_loadSourceMap, which turns window.location
+// into a .wasm.map URL. On http://localhost:5173/ that is the HTML page.
+// SourceMapConsumer then throws and never calls removeRunDependency('sourcemap'),
+// so the runtime stays at "still waiting on run dependencies" after the wasm
+// has already loaded. Load the map from beside WhirlyGlobeWeb.js, and never
+// hold startup on it.
+function loadWasmSourceMap() {
+    const url = new URL('WhirlyGlobeWeb.wasm.map', window.location.href).href;
+    console.log('Loading source map data from ' + url + '..');
+    const xhr = new XMLHttpRequest();
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status === 200 || xhr.status === 0) {
+            try {
+                globalThis.emscripten_source_map = new window.sourceMap.SourceMapConsumer(xhr.responseText);
+                console.log('Source map data loaded.');
+            } catch (e) {
+                console.warn('Source map parse failed', e);
+            }
+        } else {
+            console.warn('Source map data loading failed with status code ' + xhr.status + '.');
+        }
+    };
+    xhr.open('GET', url, true);
+    xhr.responseType = 'text';
+    xhr.send(null);
+}
+
+function preRunWithoutBlockingSourceMap() {
+    const preRun = [];
+    const push = preRun.push.bind(preRun);
+    preRun.push = function (...fns) {
+        for (const fn of fns) {
+            push(fn && fn.name === 'emscripten_loadSourceMap' ? loadWasmSourceMap : fn);
+        }
+        return preRun.length;
+    };
+    return preRun;
+}
+
 /** 
  * The Terrier Layer represents a single data layer, like temperature or
  * wind.  Don't create one of these directly, have the TerrierOverlay do it
  * for you with the startLayer() call.  But once you have a TerrierLayer,
  * you can modify it with this object.
  **/
+const WIND_TRAIL_FIELDS = ['trailCount', 'trailLifetime', 'texRate', 'texVelRate', 'texVelExp', 'trailWidth', 'trailAdvance', 'centerCount', 'minLength', 'trailVelExp', 'minVelocity', 'maxVelocity', 'turnAngleLimit', 'turnErrorLimit', 'fadeIn', 'fadeOut', 'trailOpacity', 'texPeriod', 'texOffsetX', 'texOffsetY', 'sampleMode']
+
+function applyWindTrailFields(target, values) {
+    if (!target || !values) {
+        return
+    }
+    WIND_TRAIL_FIELDS.forEach((name) => {
+        if (values[name] != null) {
+            try {
+                target[name] = Number(values[name])
+            } catch (e) {
+                // The loaded module may predate this property.
+            }
+        }
+    })
+}
+
 class TerrierLayer {
 
     /**
@@ -53,25 +110,20 @@ class TerrierLayer {
     }
 
     /**
-     * This draws an arrow into a canvas and then returns a raw image.
-     * Not something you need to be calling, we use it for wind arrows
+     * Draws an arrow into a canvas and returns a PNG data URL.
+     * Used as the default wind-arrow texture.
      */
     drawArrowIntoCanvas() {
         let canvas = document.createElement('canvas');
-        canvas.id     = "temp";
-        canvas.width  = 190;
+        canvas.width = 190;
         canvas.height = 235;
-        canvas.style.zIndex   = 9;
-        canvas.style.position = "absolute";
-        canvas.style.border   = "0px";
         let ctx = canvas.getContext('2d');
         let path = new Path2D('m0 80 79-80 81 80-14.1 14.1-55.9-55.8v181.7h-20v-181.7l-55.8 55.8z');
         ctx.strokeStyle = "white";
         ctx.lineWidth = 20.0;
-        ctx.translate(15.0,-10.0);
+        ctx.translate(15.0, -10.0);
         ctx.stroke(path);
-        let url = canvas.toDataURL("image/png");
-        return url
+        return canvas.toDataURL("image/png");
     }
 
     // Internal param parsing.  Don't call this.
@@ -104,6 +156,9 @@ class TerrierLayer {
         if ('importFactor' in params) {
             this.importScale = params['importFactor']
             hasImportScale = true
+        }
+        if ('trails' in params) {
+            this.trails = params['trails']
         }
         if ('arrows' in params) {
             this.arrows = params['arrows']
@@ -276,48 +331,63 @@ class TerrierLayer {
                 if (this.loadCallback !== null && this.loadCallback !== undefined) {
                     globalThis.Module.windCallback = this.loadCallback
                 }
-                if (this.arrows !== null && this.arrows !== undefined) {
-                    // Start loading an image and we'll set up the arrows when it arrives
+                if (this.trails !== null && this.trails !== undefined) {
+                    // Optional PNG for the trail. An empty URL keeps the generated texture.
+                    let imageUrl = ''
+                    if ('image' in this.trails && this.trails['image'])
+                        imageUrl = this.trails['image']
+                    let windTrails = new globalThis.Module.TrrWindTrails(imageUrl)
+                    if ('speed' in this.trails && this.trails['speed'] != null)
+                        windTrails.trailSpeed = this.trails['speed']
+                    applyWindTrailFields(windTrails, this.trails)
+                    this._pendingWindTrails = windTrails
+                    setTimeout(() => {
+                        // Sliders can change the values before this runs.
+                        applyWindTrailFields(windTrails, this.trails)
+                        this._pendingWindTrails = null
+                        let windControl = findControllerState("winduv")
+                        if (windControl && windControl.controller) {
+                            windControl.controller.setWindTrails(windTrails)
+                        }
+                        windTrails.delete();
+                    }, 0)
+                } else if (this.arrows !== null && this.arrows !== undefined) {
+                    // Optional PNG. When omitted, a generated arrow is used.
                     let imageUrl
-                    if ('image' in this.arrows)
+                    if ('image' in this.arrows && this.arrows['image'])
                         imageUrl = this.arrows['image']
                     else
                         imageUrl = this.drawArrowIntoCanvas()
-                    // Set up arrows fields
                     let cutoff = 2.57
-                    if ('cutoff' in this.arrows) {
+                    if ('cutoff' in this.arrows && this.arrows['cutoff'] != null)
                         cutoff = this.arrows['cutoff']
-                    }
-                    let speed = [2.57, 40.0];
-                    if ('speed' in this.arrows) {
+                    let speed = [2.57, 40.0]
+                    if ('speed' in this.arrows && this.arrows['speed'])
                         speed = this.arrows['speed']
-                    }
-                    let minSize = [5,10]
-                    let maxSize = [20,40]
-                    if ('size' in this.arrows) {
+                    let minSize = [5, 10]
+                    let maxSize = [20, 40]
+                    if ('size' in this.arrows && this.arrows['size']) {
                         minSize = this.arrows.size[0]
                         maxSize = this.arrows.size[1]
                     }
-                    let layout = [100,100]
-                    if ('layout' in this.arrows) {
+                    let layout = [100, 100]
+                    if ('layout' in this.arrows && this.arrows['layout'])
                         layout = this.arrows['layout']
-                    }
-                    let colors = [0xFF000000,0xFF000000]
-                    if ('colors' in this.arrows) {
+                    let colors = [0xFF000000, 0xFF000000]
+                    if ('colors' in this.arrows && this.arrows['colors'])
                         colors = this.arrows['colors']
-                    }
-                    let windArrows = new globalThis.Module.TrrWindArrows(cutoff, 
-                                                            speed[0], speed[1], 
+                    let windArrows = new globalThis.Module.TrrWindArrows(cutoff,
+                                                            speed[0], speed[1],
                                                             minSize[0], minSize[1], maxSize[0], maxSize[1],
                                                             layout[0], layout[1],
-                                                            colors[0], colors[1], 
+                                                            colors[0], colors[1],
                                                             imageUrl)
                     setTimeout(() => {
                         let windControl = findControllerState("winduv")
-                        if (windControl) {
-                            windControl.controller.setWindArrows(windArrows)    
-                            windArrows.delete();                        
+                        if (windControl && windControl.controller) {
+                            windControl.controller.setWindArrows(windArrows)
                         }
+                        windArrows.delete();
                     }, 0)
                 }
 
@@ -649,6 +719,38 @@ class TerrierLayer {
     }
 
     /**
+     * Update one live wind-trail parameter. Stored values are copied onto the
+     * trail object at startup. Later changes go straight to the wind controller.
+     * @param {string} name trailCount, trailLifetime, texRate, texVelRate, texVelExp, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, texOffsetY, or sampleMode
+     * @param {number} value
+     */
+    setTrailParam(name, value) {
+        if (!WIND_TRAIL_FIELDS.includes(name)) {
+            return
+        }
+        const numeric = Number(value)
+        if (this.trails) {
+            this.trails[name] = numeric
+        }
+        if (this._pendingWindTrails) {
+            try {
+                this._pendingWindTrails[name] = numeric
+            } catch (e) {
+                // The loaded module may predate this property.
+            }
+        }
+        const controller = this.state && this.state.controller
+        if (controller) {
+            try {
+                controller[name] = numeric
+                globalThis.Module.repaint()
+            } catch (e) {
+                // The loaded module may predate this property.
+            }
+        }
+    }
+
+    /**
      * Terrier controls its color maps a TrrShaderColorMap object.  You
      * typically pass in a couple of arrays to do this, one for color
      * and one for value, but those are turned into a TrrShaderColorMap which
@@ -676,6 +778,30 @@ class TerrierLayer {
         this.colorMap = colorMap
         this.state.controller.colorMap = colorMap
         globalThis.Module.repaint()
+    }
+
+    /**
+     * Optional speed color map for wind trails.
+     * Pass null or omit the map to use the trail texture's own color and alpha.
+     * When a map is set, the trail uses those colors and only the texture's alpha.
+     * @param {TrrShaderColorMap|null} colorMap
+     */
+    setTrailColorMap(colorMap) {
+        this.trailColorMap = colorMap || null
+        const controller = this.state && this.state.controller
+        if (!controller) {
+            return
+        }
+        try {
+            if (colorMap) {
+                controller.setTrailColorMap(colorMap)
+            } else {
+                controller.clearTrailColorMap()
+            }
+            globalThis.Module.repaint()
+        } catch (e) {
+            // The loaded module may predate trail color maps.
+        }
     }
 
     /**
@@ -828,15 +954,41 @@ class TerrierOverlay {
      * 'current' just sets the current time where 'first' or 'last' will snap to the appropriate
      * frame time.  You would use 'last' for radar, for example to show the most recent radar.
      * 
-     * 'arrows' is a set of parameters to control directional arrows for a wind layer.
-     * That can contain the following parameters:
-     * 'cutoff' in m/s below which no arrow is displayed.
-     * 'speed' is a 2 component array of the min and max speed for scaling arrows.
-     * 'size' is 2 2 component arrays defining the mix and max size in x and y.
-     * 'layout' is a 2 component array defining a grid to lay the arrows out on.
-     * 'colors' is a 2 component array of standard 3 component color values (with alpha defined first)
-     * that will be used to scale from min to max.
-     * 'image' is an optional URL for the PNG you'd like to use rather than our default arrow.
+     * 'arrows' enables screen-space wind arrows. It is ignored when 'trails' is also set.
+     * It can contain:
+     * 'cutoff', speed in m/s below which no arrow is shown. Default 2.57.
+     * 'speed', a [min, max] pair in m/s used to scale arrow size and color. Default [2.57, 40].
+     * 'size', [[minX, minY], [maxX, maxY]] pixel sizes. Default [[5, 10], [20, 40]].
+     * 'layout', a [x, y] grid spacing in pixels. Default [100, 100].
+     * 'colors', a [min, max] pair of 0xAARRGGBB values. Default black for both.
+     * 'image', an optional PNG URL. When omitted, a generated arrow is used.
+     * Omit both 'arrows' and 'trails' to show the wind raster alone.
+     *
+     * 'trails' enables animated wind trails. It can contain:
+     * 'image', an optional PNG URL for the trail. When omitted, a generated texture is used.
+     * 'speed', how fast the trail pattern moves, as a multiple of the default. 2 is twice as fast.
+     * 'texRate', texture cycles per second before the speed term.
+     * 'texVelRate', how strongly wind speed speeds the texture.
+     * 'texVelExp', log-scale base for that speed term. 0 or 1 is linear.
+     * 'trailWidth', pixel width of the trail.
+     * 'trailAdvance', pixel distance between trail points.
+     * 'centerCount', how many centers each trail integrates, from 2 to 64.
+     * 'minLength', minimum path length in pixels. A trail that stops short of this is hidden.
+     * 'trailVelExp', velocity exponent for trail spacing. 0 keeps a constant advance.
+     * 'minVelocity', wind slower than this, in m/s, keeps the previous direction.
+     * 'maxVelocity', wind speed in m/s that maps to the top of the velocity scale.
+     * 'turnAngleLimit', cosine of the widest turn allowed. 1 is straight ahead and -1 allows a reversal. The trail also limits turns from its width and advance, and uses the stricter of the two.
+     * 'turnErrorLimit', accumulated turn error allowed before the trail stops. Higher lets it bend through sharper wind.
+     * 'fadeIn', seconds for a new trail to fade in.
+     * 'fadeOut', seconds for a trail to fade out at the end of its life.
+     * 'trailOpacity', trail alpha from 0 to 1, separate from the wind raster opacity.
+     * 'texPeriod', how many times the texture repeats along the trail.
+     * 'texOffsetX', texture shift across the trail.
+     * 'texOffsetY', texture shift along the trail.
+     * 'sampleMode', how the trail reads the wind target. 0 is nearest, 1 is bilinear, 2 is cubic.
+     * 'trailCount', how many wind trails to keep. Changing it resizes the live set.
+     * 'trailLifetime', longest a trail stays up, in seconds. New trails vary down to a fifth of this.
+     * Omitted numeric values use TrrWindTrails.defaults().
      * 'frameInfo' is an optional bool that will write the current frames being displayed to the console
      * 
      * 'loadCallback' is a Javascript function you pass in that will be called as soon as the 
@@ -1242,7 +1394,7 @@ class TerrierModule {
         40.0, 42.5, 45.0, 47.5, 
         50.0, 52.5
         ], [
-            0x00F4EEE7, 0x00F4EEE7
+            0x00F4EEE7, 0x00F4EEE7,
             0x00F4EEE7, 0xFFFAE5DD, 0xFFFFDDD1, 0xFFFFCEBF, 
             0xFFFFC0AF, 0xFFFFB19E, 0xFFFFA38D, 0xFFFF917C, 
             0xFFFF826F, 0xFFFF7162, 0xFFFF6053, 0xFFFF534D, 
@@ -1816,7 +1968,7 @@ class TerrierModule {
         // Emscripten is expecting this global Module to be defined
         //  and it will merge these contents with its own
         globalThis.Module = {
-            preRun: [],
+            preRun: preRunWithoutBlockingSourceMap(),
             postRun: [],
             emInitialized: false, // Set when the Emscripten runtime is loaded
             doMapInit: true,      // MapLibre not currently deferred, can we do that?
@@ -1906,6 +2058,67 @@ class TerrierModule {
             document.body.appendChild(s);            
             this.libraryLoaded = true
         }
+    }
+
+    /**
+     * Default numeric TrrWindTrails parameters from the native module.
+     * The values live on TrrWindTrails and are not copied here.
+     * @returns {Object|null} trailCount, trailLifetime, trailWidth, trailAdvance, centerCount, minLength, trailVelExp, minVelocity, maxVelocity, texRate, texVelRate, texVelExp, turnAngleLimit, turnErrorLimit, fadeIn, fadeOut, trailOpacity, texPeriod, texOffsetX, texOffsetY, sampleMode
+     */
+    windTrailDefaults() {
+        const Type = globalThis.Module && globalThis.Module.TrrWindTrails
+        if (!Type) {
+            return null
+        }
+        if (typeof Type.defaults === 'function') {
+            try {
+                return Type.defaults()
+            } catch (e) {
+                // The loaded module may predate defaults().
+            }
+        }
+        // A fresh instance still carries the member initializers.
+        let sample = null
+        try {
+            sample = new Type('')
+            const defaults = {}
+            WIND_TRAIL_FIELDS.forEach((name) => {
+                try {
+                    const value = Number(sample[name])
+                    if (Number.isFinite(value)) {
+                        defaults[name] = value
+                    }
+                } catch (e) {
+                    // The loaded module may predate this property.
+                }
+            })
+            return defaults
+        } catch (e) {
+            return null
+        } finally {
+            if (sample) {
+                sample.delete()
+            }
+        }
+    }
+
+    /**
+     * Wind speed color maps the raster and the trails can share.
+     * Each entry is { id, name, map }.
+     */
+    windColorMaps() {
+        const entries = [
+            ['grey', 'Grey', Terrier.WIND_COLORS_GREY],
+            ['color', 'Color', Terrier.WIND_COLORS_NOT_GREY],
+            ['noaa', 'NOAA', Terrier.WIND_NOAA],
+        ]
+        const maps = []
+        entries.forEach((entry) => {
+            if (entry[2]) {
+                maps.push({ id: entry[0], name: entry[1], map: entry[2] })
+            }
+        })
+        return maps
     }
 
     /**
